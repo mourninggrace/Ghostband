@@ -27,3 +27,9 @@ The one exception is `theme-paper.png`, which is the point of that shot: the
 light theme, rendered by SWITCHING to it with the window already open, because
 that is the path a person takes and it is a different one from starting on a
 theme. It is written as `editor-song-paper.png` by the same run.
+
+## The one exception
+
+`export-midi-static-bloom.png` is not from the harness: it is a real Export MIDI
+file of the Static Bloom preset (2026-10-10), drawn as a roll, used in the
+manual to show what an export contains. Leave it out of the regenerate step.

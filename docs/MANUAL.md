@@ -263,6 +263,17 @@ clear the learn; if the GTR 2 knob stops moving the slider, repeat steps 2-4.
   and time signature, and a marker per section. The dialog starts in
   `Documents\Ghostband\Exports`, named after the song. It is the exact
   performance you are hearing, not a new roll - Roll first if you want another.
+
+  ![Static Bloom exported and drawn as a MIDI roll](screenshots/export-midi-static-bloom.png)
+
+  *What an export holds - Static Bloom, drawn as a roll.* Section markers run
+  across the top (intro, verse1, prechorus1...), with each section's chords. Each
+  lane is one track: drums (SSD5, ch 10), bass (MODO Bass 2, ch 1), guitar 1 as
+  its two instruments - Power Riffer (ch 13) and Guitar Strum (ch 12) - and
+  guitar 2 (Shreddage 3 Hydra, ch 11), with each track's note count. You can see
+  guitar 1's hand-off: Guitar Strum alone in the quiet intro and verses, Power
+  Riffer joining from the prechorus, both stacked in the loud sections. This is
+  what your DAW gets when it opens the file.
 - **Key** — transposes the whole song. It moves written chords, not just
   generated ones; a key control that only affected auto progressions would
   silently do nothing on most plans.
