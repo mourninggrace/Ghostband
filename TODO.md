@@ -42,6 +42,9 @@ All on branch `fills-v3-wip`, installed in the owner's GP5, NOT on main or relea
 - [x] **Electric Sunburst tried and dropped** (2026-10-09): pattern mode built, slot map for Rock Hard; the owner heard a tone jump at every handoff and removed it from GP5. Profile + mode stay, unused. Song tempo is now host parameter 0; tools/gp5/ghostband-tempo.gpscript makes GP5 follow it (owner: works).
 - [ ] **Not yet heard** with the new guitars: most songs beyond Static Bloom - listen and report wrong sections.
 - [x] **Export MIDI** (done 2026-10-10, v2.6.0).
+- [x] **Amp sim after Power Riffer (DI)** (2026-11-21, owner: quality up "by a large margin"): Archetype Misha Mansoor X on ch 13 via its own constrainer; Gain learned and following `intensity`. Documented in the manual.
+- [ ] **Later, only if the owner wants it:** more Archetype controls per section - Precision Drive on for palm-muted sections, the Lead amp for solos (needs a switch/select learn; preset or amp switching by MIDI is NOT confirmed in its manual, pp 40-42).
+- [ ] **Listen to more songs** with the two guitars (+ amp sim) and report wrong sections.
 - [x] **Big moment on a bridge or final verse?** Left to me (2026-10-10): declined - the approved songs keep their peaks on loud choruses and solos.
 
 ## Next, in order (owner's requests) - updated session 30

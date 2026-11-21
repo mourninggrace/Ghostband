@@ -103,6 +103,23 @@ each Kontakt's Instrument Header Output Volume to a CC (right-click > Learn
 MIDI CC#, then Settings > Teach) so its knob (ELEC or ACOU) reaches it. Never tick
 Kontakt's "Accept standard controllers" - it crashes Kontakt 8.13.1.
 
+**An amp sim after the electric (optional, and never required).** Power
+Riffer has a **DI** sound - the guitar with no amp. Put an amp-simulation plugin
+after it in your host and the guitar takes that plugin's tone, which was a large
+step up on the owner's rig (2026-11-21, Neural DSP's Archetype: Misha Mansoor X
+after Power Riffer in DI). In Gig Performer: Power Riffer's audio out goes into
+the amp plugin, and the amp plugin's out to the audio output. Leave Guitar Strum
+out of it - it is an acoustic. Note that the ELEC knob now sits *before* the amp,
+so it works like a guitar's volume knob: turning it down also drives the amp less.
+
+An amp plugin with MIDI input can follow the song too, with no new feature in
+Ghostband: give the plugin a MIDI input on the electric's channel (a channel
+constrainer set to 13), right-click its Gain > **Enable MIDI Learn**, then in
+Ghostband's Settings add a control on the guitar, name it, and press **Teach**.
+Set it to follow `intensity` and give it a narrow range (about 45 to 75 per cent
+to start), and the amp's gain rises with each section. A control you add follows
+`intensity` straight away, so delete any you do not use.
+
 The lead guitar has three things it can do in a section:
 
 | `guitar2` | what it plays |

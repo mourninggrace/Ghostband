@@ -7,6 +7,18 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
 
 ## [Unreleased]
 
+### Added
+- **Manual: an amp sim after Power Riffer's DI,** and how to make it follow the
+  song with MIDI Learn and a control that follows `intensity`. Tried on the
+  owner's rig with Neural DSP's Archetype: Misha Mansoor X (2026-11-21): "the
+  quality improved by a large margin". Nothing changed in the plugin, and no
+  extra plugin is required.
+- **Manual: Export MIDI example** (Static Bloom drawn as a MIDI roll).
+
+### Fixed
+- **Export MIDI's dialog always opens in Documents\Ghostband\Exports,** which is
+  made first - Windows had started it somewhere else when the folder did not exist.
+
 ## [2.6.0] — 2026-10-10
 
 ### Added
