@@ -7919,6 +7919,63 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // "muted" FOLLOWS (2026-11-22, an amp sim's Precision Drive and gate
+            // for the chugs): a control that follows it is ON in exactly the
+            // sections where guitar 1 plays palm-muted and OFF in the others,
+            // even while guitar 1 is supporting; and adding one moves no note
+            // and no other control. Over every preset.
+            {
+                gb::PhraseProfile base;
+                gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", base, e);
+                gb::PhraseProfile withMuted = base;
+                gb::ControlDef d;
+                d.name = "chug tighten"; d.cc = 41; d.follows = "muted"; d.type = "switch"; d.low = 0.0; d.high = 1.0;
+                withMuted.controls.editable().push_back (d);
+
+                int songs = 0, sections = 0, onWhereMuted = 0, offElsewhere = 0, wrong = 0, mutedSeen = 0,
+                    notesMoved = 0, othersMoved = 0;
+                for (const auto& planFile : juce::File ("C:/Projects/Ghostband/plans").findChildFiles (juce::File::findFiles, false, "preset-*.json"))
+                {
+                    gb::SongPlan p;
+                    std::string pe;
+                    if (! gb::SongPlan::load (planFile.getFullPathName().toStdString(), p, pe)) continue;
+                    const gb::RenderResult a = gb::renderPerformance (p, kit, bass, &base, &piano, &gtr2);
+                    const gb::RenderResult b = gb::renderPerformance (p, kit, bass, &withMuted, &piano, &gtr2);
+                    ++songs;
+                    if (a.performance.guitar.chords.size() != b.performance.guitar.chords.size()
+                        || a.performance.guitar2.chords.size() != b.performance.guitar2.chords.size()
+                        || a.performance.bass.size() != b.performance.bass.size()) ++notesMoved;
+
+                    // Every control but the new one is exactly as before.
+                    std::vector<std::pair<int, std::string>> ca, cb;
+                    for (const auto& c : a.performance.guitar.controls) ca.push_back ({ c.tick, c.control + juce::String (c.amount, 6).toStdString() });
+                    for (const auto& c : b.performance.guitar.controls)
+                        if (c.control != "chug tighten") cb.push_back ({ c.tick, c.control + juce::String (c.amount, 6).toStdString() });
+                    if (ca != cb) ++othersMoved;
+
+                    for (const gb::SectionReport& s : b.sections)
+                    {
+                        if (s.guitarFeel.empty() || s.guitarFeel.rfind ("silent", 0) == 0) continue;
+                        double value = -1.0;
+                        for (const gb::ControlIntent& c : b.performance.guitar.controls)
+                            if (c.control == "chug tighten" && c.tick == s.startTick) value = c.amount;
+                        ++sections;
+                        const bool isMuted = s.guitarFeel.rfind ("muted", 0) == 0;
+                        if (isMuted) ++mutedSeen;
+                        if (isMuted && value == 1.0) ++onWhereMuted;
+                        else if (! isMuted && value == 0.0) ++offElsewhere;
+                        else ++wrong;
+                    }
+                }
+                check (songs >= 30 && mutedSeen > 20 && wrong == 0 && onWhereMuted == mutedSeen
+                           && offElsewhere == sections - mutedSeen && notesMoved == 0 && othersMoved == 0,
+                       "a control that follows \"muted\" is on in palm-muted sections only, and moves nothing else",
+                       juce::String (songs) + " songs, " + juce::String (sections) + " guitar sections, "
+                           + juce::String (onWhereMuted) + "/" + juce::String (mutedSeen) + " muted ones on, "
+                           + juce::String (offElsewhere) + " others off, " + juce::String (wrong) + " wrong, "
+                           + juce::String (notesMoved) + " songs with notes moved, " + juce::String (othersMoved) + " with other controls moved");
+            }
+
             // A STROKE INSTRUMENT GETS A FRETTED CHORD UNDER EVERY STROKE
             // (2026-10-09, Power Riffer / Guitar Strum replace Iron 2). Over a
             // song: each stroke key lands while exactly one chord key is held,

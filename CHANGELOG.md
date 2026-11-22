@@ -8,6 +8,13 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
 ## [Unreleased]
 
 ### Added
+- **A new "follows" option, `muted`.** A control that follows it is on in the
+  sections where that part plays palm-muted and off in every other, so an amp
+  sim's tightening pedal or noise gate can come on for the chugs (the owner,
+  2026-11-22: Archetype after Power Riffer). A state rather than a level, so a
+  supporting part is not held back on it. Over all 31 presets: on in 51 of 51
+  muted sections, off in the other 202, no note and no other control moved.
+  New check.
 - **Manual: an amp sim after Power Riffer's DI,** and how to make it follow the
   song with MIDI Learn and a control that follows `intensity`. Tried on the
   owner's rig with Neural DSP's Archetype: Misha Mansoor X (2026-11-21): "the

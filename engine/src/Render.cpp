@@ -2254,10 +2254,16 @@ static void addControls (const ControlSet* set, const std::string& profileId,
                          double throughSong, uint32_t sectionSeed, uint32_t songSeed,
                          const std::string& style = std::string(),
                          const std::map<std::string, double>* pins = nullptr,
-                         int keyPc = -1)
+                         int keyPc = -1,
+                         PhraseFeel feel = PhraseFeel::Driving)
 {
     if (set == nullptr)
         return;
+
+    // "muted" follows (2026-11-22, the owner's Archetype amp sim after Power
+    // Riffer): a state that is on exactly where this part plays palm-muted. The
+    // drum and bass calls pass no feel, so for them it is always off.
+    const bool mutedSection = feel == PhraseFeel::Muted;
 
     const bool bigMoment = (role == "chorus" || role == "solo") && intensity > 0.7;
 
@@ -2359,6 +2365,7 @@ static void addControls (const ControlSet* set, const std::string& profileId,
         if      (def.follows == "lead")   t = leading ? 0.85 : 0.25;
         else if (def.follows == "peaks")  t = bigMoment ? 1.0 : (intensity < 0.4 ? 0.0 : 0.25);
         else if (def.follows == "rising") t = throughSong;
+        else if (def.follows == "muted")  t = mutedSection ? 1.0 : 0.0;
         else if (def.follows == "fixed")  t = 0.0;   // parks at `low`, whatever that means for its type
         else if (rollsEachSection || rollsOncePerSong)
         {
@@ -2388,7 +2395,7 @@ static void addControls (const ControlSet* set, const std::string& profileId,
         // the lead rather than competing for the same space. A parked or rolled
         // control is exempt: it is a choice of sound, not a level, and skewing
         // it low would just mean the supporting guitar always got amp one.
-        if (! leading && def.follows != "fixed"
+        if (! leading && def.follows != "fixed" && def.follows != "muted"
                       && ! rollsEachSection && ! rollsOncePerSong)
             t *= 0.6;
 
@@ -2723,7 +2730,7 @@ static void generatePhrasePart (const SectionPlan& s,
     addControls (profile != nullptr ? &profile->controls : nullptr,
                  profile != nullptr ? profile->id : std::string(),
                  out.controls, sectionStartTick, s.intensity, ! supporting, s.role,
-                 throughSong, sectionSeed, songSeed, style, pins, keyPc);
+                 throughSong, sectionSeed, songSeed, style, pins, keyPc, feel);
 
     // A player either comps or solos. Doing both at once is not a thing a
     // guitarist can physically do, and layering a line over your own chords is

@@ -3067,7 +3067,7 @@ GhostbandEditor::GhostbandEditor (GhostbandProcessor& p)
         e->onReturnKey = [this] { pushControlEdit(); };
         addChildComponent (*e);
     }
-    for (const char* f : { "intensity", "lead", "peaks", "rising",
+    for (const char* f : { "intensity", "lead", "peaks", "muted", "rising",
                            "random", "random once", "style", "capo", "level", "fixed", "none" })
         ctlFollows.addItem (f, ctlFollows.getNumItems() + 1);
     for (const char* t : { "knob", "switch", "select" })

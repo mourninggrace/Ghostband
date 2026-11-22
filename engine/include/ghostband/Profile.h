@@ -42,6 +42,10 @@ struct ControlDef
     // lead      - up when this part leads, down when it supports
     // peaks     - on for choruses and solos, off in quiet sections
     // rising    - climbs across the song, for something that should build
+    // muted     - on where this part plays PALM-MUTED, off everywhere else
+    //             (2026-11-22). For a state that belongs to the chugs: a
+    //             tightening pedal, a noise gate. Like "fixed" it is a state
+    //             and not a level, so a supporting part is not held back on it.
     // fixed     - parked at `low`, and sent once per section
     // none      - never sent at all, leaving whatever the instrument is set
     //             to alone. "fixed" is not this: it actively drives the

@@ -217,6 +217,7 @@ And what should move it:
 | `intensity` | tracks how loud the section is |
 | `lead` | up when this part leads, down when it supports |
 | `peaks` | on for choruses and solos, off in the quiet sections |
+| `muted` | on in the sections where this part plays palm-muted, off in all the others - for a tightening pedal or a noise gate that belongs to the chugs |
 | `rising` | climbs across the whole song |
 | `random` | a fresh choice every section |
 | `random once` | one choice held for the whole song |
