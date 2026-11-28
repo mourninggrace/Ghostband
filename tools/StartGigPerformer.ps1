@@ -3,7 +3,7 @@
 #
 # WHY: Kontakt 8 (8.13.1, measured 2026-09-26) hangs while it is being shut
 # down. Loaded into a bare test host, it finished its work and then never let
-# the process exit - two runs of two - while SSD5, MODO Bass 2, IRON 2 and
+# the process exit - two runs of two - while SSD5, MODO Bass 2, and
 # Ghostband all exited cleanly. So any Gig Performer session with a Kontakt
 # instrument in it closes its window on Quit and leaves GigPerformer5.exe
 # running, invisible, holding memory and possibly the audio driver. This is

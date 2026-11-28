@@ -51,7 +51,7 @@ const char* GhostbandProcessor::builtInPlanJson()
 
       "drum_profile":   "profiles/ssd5-terry-date.json",
       "bass_profile":   "profiles/modo-bass-2.json",
-      "guitar_profile": "profiles/vg-iron2.json",
+      "guitar_profile": "profiles/power-riffer.json",
       "piano_profile":  "profiles/virtual-pianist.json",
 
       "sections": [

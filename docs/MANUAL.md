@@ -95,8 +95,7 @@ fretting hand and the picking hand separately. It lets go of one chord before
 fretting the next, so Power Riffer changes cleanly rather than sliding on its
 own, and it stops the strings before a real rest (never after a palm mute,
 which dies by itself). Neither plays single notes, so in a twin-guitar solo
-the rhythm guitar keeps strumming instead of harmonising. UJAM's IRON 2
-profile is still shipped for anyone who has it; no song uses it any more.
+the rhythm guitar keeps strumming instead of harmonising.
 
 To set them up: load each `.nki` in its own Kontakt on its channel, and teach
 each Kontakt's Instrument Header Output Volume to a CC (right-click > Learn
@@ -572,7 +571,7 @@ the time, because the window that would show it is the thing that was frozen.
 If Gig Performer's window closes but `GigPerformer5.exe` stays in Task Manager,
 that is **Kontakt**, not Ghostband. Kontakt 8 (8.13.1, measured 2026-09-26) hangs
 while it is being shut down. Loaded on its own into a test host, it finished its
-work and then never let the process exit, while SSD5, MODO Bass 2, IRON 2 and
+work and then never let the process exit, while SSD5, MODO Bass 2, and
 Ghostband all exited within seconds. Any rackspace with a Kontakt instrument in
 it (Shreddage 3 Hydra, for one) inherits the hang.
 

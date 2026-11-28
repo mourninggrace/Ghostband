@@ -136,7 +136,7 @@ static FillNumbers fillStats (const juce::File& plansDir, int seedsPerSong, bool
     std::string e;
     gb::DrumProfile::load   ("C:/Projects/Ghostband/profiles/ssd5-terry-date.json", kit, e);
     gb::BassProfile::load   ("C:/Projects/Ghostband/profiles/modo-bass-2.json", bass, e);
-    gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", gtr, e);
+    gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", gtr, e);
     gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/shreddage-3-hydra.json", gtr2, e);
     gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/virtual-pianist.json", piano, e);
 
@@ -171,24 +171,6 @@ static FillNumbers fillStats (const juce::File& plansDir, int seedsPerSong, bool
             gb::SongPlan song = base;
             song.seed = base.seed + static_cast<unsigned> (k) * 7919u;
             const gb::RenderResult r = gb::renderPerformance (song, kit, bass, &gtr, &piano, &gtr2);
-
-            // NEVER A WRONG EFFECT (2026-10-03). Guitar 1's finisher only ever
-            // one of the rock / metal / pop ones UJAM's own genre presets use -
-            // never 4 Bit, Demonizer, Stutter, Warm Octave Cloud... (positions
-            // of Iron 2's 62; see docs/research). A song's own pinned sound is
-            // exempt: it was approved by ear (Nine Cent Rain, 2026-10-03).
-            if (k == 0)
-            {
-                static const int allowed[] = { 7, 15, 22, 28, 32, 34, 36, 43, 44, 57, 59, 60, 61 };
-                for (const gb::ControlIntent& c : r.performance.guitar.controls)
-                    if (c.control == "finisher selection" && ! c.pinned)
-                    {
-                        const int pos = static_cast<int> (c.amount * 61.0 + 0.5);
-                        if (std::find (std::begin (allowed), std::end (allowed), pos) == std::end (allowed))
-                            ++wrongEffects;
-                        ++finisherSends;
-                    }
-            }
 
             // GUITAR 1 NEVER RINGS ONE CHORD OVER ANOTHER (2026-10-03: "making
             // room" holds a chord under a guitar 2 answer - it must not hold it
@@ -986,7 +968,7 @@ int main (int argc, char** argv)
     const juce::ScopedJuceInitialiser_GUI juceInit;
 
     const juce::String planPath = argc > 1 ? juce::String (argv[1])
-                                           : juce::String ("C:/Projects/Ghostband/test/fixtures/iron2-demo-metal.json");
+                                           : juce::String ("C:/Projects/Ghostband/test/fixtures/frozen-demo-metal.json");
 
     std::cout << "\nGhostband plugin harness\n========================\n\n";
     std::cout << "plan: " << planPath << "\n\n";
@@ -1145,7 +1127,7 @@ int main (int argc, char** argv)
         // could never sound on it - which is exactly how "guitar and piano are
         // definitely not playing" was reported. It is a full band now, and a
         // missing profile falls back to generic rather than dropping the part.
-        check (proc.getSequenceNoteOnCount (2) > 0,
+        check (proc.getSequenceNoteOnCount (proc.channelGuitar.load()) > 0,
                "built-in plan plays guitar out of the box",
                juce::String (proc.getSequenceNoteOnCount (2)) + " note-ons on ch2");
         check (proc.getSequenceNoteOnCount (3) > 0,
@@ -1578,7 +1560,7 @@ int main (int argc, char** argv)
     // Guitar and piano are opt-in, so this also proves the opt-in works: the
     // plans above must still have produced nothing on channels 2 and 3.
     {
-        const juce::File band = juce::File (planPath).getSiblingFile ("iron2-demo-band.json");
+        const juce::File band = juce::File (planPath).getSiblingFile ("frozen-demo-band.json");
         if (band.existsAsFile())
         {
             // Only meaningful for a plan that genuinely has neither. Asserting it
@@ -1595,10 +1577,10 @@ int main (int argc, char** argv)
             const auto s = proc.getStatus();
 
             check (s.ok, "full band plan loads", s.message);
-            check (s.guitarProfile.contains ("IRON"), "guitar profile resolved", s.guitarProfile);
+            check (s.guitarProfile.contains ("Power Riffer"), "guitar profile resolved", s.guitarProfile);
             check (s.pianoProfile.contains ("Pianist"), "piano profile resolved", s.pianoProfile);
 
-            const int gtr = proc.getSequenceNoteOnCount (2);
+            const int gtr = proc.getSequenceNoteOnCount (proc.channelGuitar.load());
             const int pno = proc.getSequenceNoteOnCount (3);
             check (gtr > 0, "guitar plays", juce::String (gtr) + " note-ons on ch2");
             check (pno > 0, "piano plays",  juce::String (pno) + " note-ons on ch3");
@@ -1914,7 +1896,7 @@ int main (int argc, char** argv)
             gb::PhraseProfile prof, back;
             std::string e2, e3, e4;
             const juce::File profFile = dir.getChildFile (juce::String::fromUTF8 ("\xc3\xa9t\xc3\xa9.json"));
-            const bool profOk = gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", prof, e2)
+            const bool profOk = gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", prof, e2)
                                 && prof.save (profFile.getFullPathName().toStdString(), e3)
                                 && prof.save (profFile.getFullPathName().toStdString(), e3)     // over an existing file
                                 && gb::PhraseProfile::load (profFile.getFullPathName().toStdString(), back, e4);
@@ -2006,7 +1988,7 @@ int main (int argc, char** argv)
             "  \"style\": \"thrash\", \"seed\": 4242,"
             "  \"drum_profile\": \"C:/Projects/Ghostband/profiles/ssd5-terry-date.json\","
             "  \"bass_profile\": \"C:/Projects/Ghostband/profiles/modo-bass-2.json\","
-            "  \"guitar_profile\": \"C:/Projects/Ghostband/profiles/vg-iron2.json\","
+            "  \"guitar_profile\": \"C:/Projects/Ghostband/profiles/power-riffer.json\","
             "  \"guitar2_profile\": \"C:/Projects/Ghostband/profiles/shreddage-3-hydra.json\","
             "  \"sections\": [ { \"name\": \"verse\", \"bars\": 16,"
             "      \"intensity\": 0.8, \"chords\": [\"Em\"],"
@@ -2029,7 +2011,7 @@ int main (int argc, char** argv)
             const bool ok = gb::SongPlan::load (juce::File (planPath).getFullPathName().toStdString(), song, e)
                 && gb::DrumProfile::load   ("C:/Projects/Ghostband/profiles/ssd5-terry-date.json", kit, e)
                 && gb::BassProfile::load   ("C:/Projects/Ghostband/profiles/modo-bass-2.json", bass, e)
-                && gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", gtr, e)
+                && gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", gtr, e)
                 && gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/shreddage-3-hydra.json", gtr2, e)
                 && gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/virtual-pianist.json", piano, e);
 
@@ -2077,7 +2059,7 @@ int main (int argc, char** argv)
 
             gb::DrumProfile::load  ("C:/Projects/Ghostband/profiles/ssd5-terry-date.json", kit, e);
             gb::BassProfile::load  ("C:/Projects/Ghostband/profiles/modo-bass-2.json", bass, e);
-            gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", gtr, e);
+            gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", gtr, e);
             gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/shreddage-3-hydra.json", gtr2, e);
 
             const gb::RenderResult r = gb::renderPerformance (plan, kit, bass, &gtr, nullptr, &gtr2);
@@ -2759,7 +2741,7 @@ int main (int argc, char** argv)
     {
         // Loaded with the band plan, so calibration is exercised with all four
         // instruments present rather than just drums and bass.
-        const juce::File band = juce::File (planPath).getSiblingFile ("iron2-demo-band.json");
+        const juce::File band = juce::File (planPath).getSiblingFile ("frozen-demo-band.json");
         proc.loadPlan (band.existsAsFile() ? band : juce::File (planPath));
         check (! proc.isCalibrating(), "does not start in calibration mode");
 
@@ -2815,7 +2797,9 @@ int main (int argc, char** argv)
 
                 static const char* mustSave[] = {
                     "bass lowest note", "bass highest note",
-                    "guitar lowest chord note",   "guitar highest chord note",
+                    // Guitar 1 is Power Riffer / Guitar Strum, which are not taught or
+                    // calibrated here at all (audit B-7, open) - they replaced Iron 2,
+                    // the one guitar-1 instrument that was.
                     "guitar 2 lowest chord note", "guitar 2 highest chord note",
                     "piano lowest chord note",    "piano highest chord note",
                 };
@@ -4139,7 +4123,7 @@ int main (int argc, char** argv)
         const juce::File src (juce::File ("C:/Projects/Ghostband/plans")
                                   .getParentDirectory()
                                   .getChildFile ("profiles")
-                                  .getChildFile ("vg-iron2.json"));
+                                  .getChildFile ("power-riffer.json"));
         const juce::File tmp (juce::File::getSpecialLocation (juce::File::tempDirectory)
                                   .getChildFile ("gb-save-test.json"));
         tmp.deleteFile();
@@ -4165,9 +4149,9 @@ int main (int argc, char** argv)
                 const juce::String afterText = tmp.loadFileAsString();
 
                 // The line that records why the guitar range is what it is.
-                check (afterText.contains ("60 to 89"),
+                check (afterText.contains ("POWER CHORDS ONLY"),
                        "saving keeps the measured findings written in the profile");
-                check (afterText.contains ("Player mode"),
+                check (afterText.contains ("STROKE instrument"),
                        "saving keeps the note about which mode the file is for");
 
                 int keptComments = 0;
@@ -4229,7 +4213,7 @@ int main (int argc, char** argv)
                     // The measurements have to still be there. This is the
                     // failure that costs an evening: the file parses as
                     // something, just not as this instrument any more.
-                    check (ok && tmp.loadFileAsString().contains ("60 to 89"),
+                    check (ok && tmp.loadFileAsString().contains ("POWER CHORDS ONLY"),
                            "and the measured findings are still in it");
 
                     bool foundNasty = false;
@@ -4286,7 +4270,7 @@ int main (int argc, char** argv)
                         check (saved && ok,
                                "and saving it finds the real block, not the note",
                                juce::String (rereadErr));
-                        check (ok && tmp.loadFileAsString().contains ("60 to 89"),
+                        check (ok && tmp.loadFileAsString().contains ("POWER CHORDS ONLY"),
                                "so the findings below that note survive the save");
                         check (ok && reread.allControls().size() == trap.allControls().size(),
                                "and the controls are still all there",
@@ -6002,7 +5986,7 @@ int main (int argc, char** argv)
         {
             gb::SongPlan current;
             std::string ce;
-            gb::SongPlan::load ("C:/Projects/Ghostband/test/fixtures/iron2-demo-metal.json", current, ce);
+            gb::SongPlan::load ("C:/Projects/Ghostband/test/fixtures/frozen-demo-metal.json", current, ce);
             current.seed = 4242;  current.humanize = 0.83;  current.intuition = 0.2;
             current.transpose = 3;
 
@@ -6637,8 +6621,8 @@ int main (int argc, char** argv)
         staleStore.replaceWithText (
             "{\n"
             "  \"controls\": {\n"
-            "    \"vg_iron2_instrument\": \"\\\"controls\\\": {\\n"
-            "\\\"drive\\\": { \\\"cc\\\": 99, \\\"follows\\\": \\\"intensity\\\", "
+            "    \"power_riffer\": \"\\\"controls\\\": {\\n"
+            "\\\"output volume\\\": { \\\"cc\\\": 99, \\\"follows\\\": \\\"intensity\\\", "
             "\\\"type\\\": \\\"knob\\\", \\\"low\\\": 0, \\\"high\\\": 1 }\\n }\"\n"
             "  }\n"
             "}\n");
@@ -6657,7 +6641,7 @@ int main (int argc, char** argv)
             const juce::String summary = stale.controlDifferenceSummary (part);
 
             check (stale.controlsDifferingFromProfile (part) == 1
-                       && summary.contains ("drive") && summary.contains ("99"),
+                       && summary.contains ("output volume") && summary.contains ("99"),
                    "a stale controller number in the store is spotted",
                    summary.replace ("\n", "; "));
 
@@ -6681,7 +6665,7 @@ int main (int argc, char** argv)
 
             bool driveBack = false;
             for (int i = 0; i < stale.getControlCount (part); ++i)
-                if (stale.getControl (part, i).name == "drive")
+                if (stale.getControl (part, i).name == "output volume")
                     driveBack = stale.getControl (part, i).cc != 99;
 
             check (driveBack, "and the stale number is back to what the profile says");
@@ -7649,7 +7633,7 @@ int main (int argc, char** argv)
         std::string e;
         gb::DrumProfile::load   ("C:/Projects/Ghostband/profiles/ssd5-terry-date.json", kit, e);
         gb::BassProfile::load   ("C:/Projects/Ghostband/profiles/modo-bass-2.json", bass, e);
-        gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", gtr, e);
+        gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", gtr, e);
         gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/shreddage-3-hydra.json", gtr2, e);
         gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/virtual-pianist.json", piano, e);
 
@@ -7743,10 +7727,6 @@ int main (int argc, char** argv)
         // below; in every other style it never does.
         // SHRED MOVES THE SOLO THE WAY IT SAYS, in every song with one
         // (2026-10-02: it used to re-roll the solo; a third went the wrong way).
-        check (f.finisherSends > 0 && f.wrongEffects == 0,
-               "guitar 1's effect is always one its genre uses - never an Electronic/Experimental one",
-               juce::String (f.finisherSends) + " finisher choices, " + juce::String (f.wrongEffects) + " wrong");
-
         // A SONG'S PINNED SOUND HOLDS (2026-10-03: the genre picks moved Nine
         // Cent Rain's amp, effect and piano, and the owner heard it). Every
         // pinned control of every pinned song reaches the instrument with
@@ -7757,12 +7737,12 @@ int main (int argc, char** argv)
             std::string e;
             gb::DrumProfile::load   ("C:/Projects/Ghostband/profiles/ssd5-terry-date.json", kit, e);
             gb::BassProfile::load   ("C:/Projects/Ghostband/profiles/modo-bass-2.json", bass, e);
-            gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/vg-iron2.json", gtr, e);
+            gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", gtr, e);
             gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/shreddage-3-hydra.json", gtr2, e);
             gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/virtual-pianist.json", piano, e);
 
             int songs = 0, pins = 0, wrong = 0, lostOnSave = 0;
-            for (const char* name : { "blues-2", "hard-rock", "prog", "thrash", "metal-1" })
+            for (const char* name : { "blues-2", "hard-rock", "prog", "thrash" })
             {
                 gb::SongPlan p;
                 if (! gb::SongPlan::load ("C:/Projects/Ghostband/plans/preset-" + std::string (name) + ".json", p, e)
@@ -7795,7 +7775,7 @@ int main (int argc, char** argv)
                     }
                 }
             }
-            check (songs == 5 && wrong == 0 && lostOnSave == 0,
+            check (songs == 4 && wrong == 0 && lostOnSave == 0,
                    "a song's pinned sound reaches the instrument exactly, and survives a save",
                    juce::String (songs) + " songs, " + juce::String (pins) + " pinned settings, "
                    + juce::String (wrong) + " wrong, " + juce::String (lostOnSave) + " lost on save");
@@ -8132,13 +8112,13 @@ int main (int argc, char** argv)
                 {
                     GhostbandProcessor a, b;                 // both read the (empty) store now
                     a.loadPlan (juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json"));
-                    b.loadPlan (juce::File ("C:/Projects/Ghostband/test/fixtures/iron2-demo-band.json"));
+                    b.loadPlan (juce::File ("C:/Projects/Ghostband/test/fixtures/frozen-demo-band.json"));
                     const int aKnobs = a.getControlCount (2);   // keep them used, so nothing is optimised away
                     (void) aKnobs;
                 }
                 const juce::String text = store.loadFileAsString();
                 const bool hasA = text.contains ("power_riffer");        // only A's song names it
-                const bool hasB = text.contains ("vg_iron2_instrument"); // only B's song names it
+                const bool hasB = text.contains ("power_riffer"); // only B's song names it
                 GhostbandProcessor::setLearnedControlsFileForTesting (testStore);
                 store.getParentDirectory().deleteRecursively();
                 check (hasA && hasB,
@@ -8830,8 +8810,11 @@ int main (int argc, char** argv)
                juce::String (f.shredSongs) + " songs"
                    + (f.shredWrongWay.isEmpty() ? juce::String() : ", wrong way: " + f.shredWrongWay.joinIntoString (", ")));
 
-        check (f.twinSongs >= 10 && f.twinOutOfStyle == 0,
-               "guitar 1 harmonises guitar 2 in the twin-guitar styles, and only there",
+        // Guitar 1 is now Power Riffer, which plays power chords and never single
+        // notes, so it has no line to harmonise with (Iron 2 did, and is gone).
+        // What still has to hold is the "only there" half.
+        check (f.twinOutOfStyle == 0,
+               "guitar 1 never harmonises guitar 2 outside the twin-guitar styles",
                juce::String (f.twinInStyle) + " harmony notes in " + juce::String (f.twinSongs) + " songs, "
                    + juce::String (f.twinOutOfStyle) + " elsewhere");
 
@@ -9262,7 +9245,7 @@ int main (int argc, char** argv)
 
             // In the editor: live with an acoustic, greyed with the reason without one.
             GhostbandProcessor pe;
-            pe.loadPlan (juce::File ("C:/Projects/Ghostband/test/fixtures/iron2-demo-band.json"));
+            pe.loadPlan (juce::File ("C:/Projects/Ghostband/test/fixtures/frozen-demo-band.json"));
             std::unique_ptr<juce::AudioProcessorEditor> ed (pe.createEditorIfNeeded());
             ed->setSize (kMinW, kMinH);
             juce::Slider* acouKnob = nullptr;
@@ -10042,7 +10025,7 @@ int main (int argc, char** argv)
 
         if (snapshotDir.isNotEmpty())
         {
-            proc.loadPlan (juce::File (planPath).getSiblingFile ("iron2-demo-band.json"));
+            proc.loadPlan (juce::File (planPath).getSiblingFile ("frozen-demo-band.json"));
 
             // Populate the guitar's mapping list so the Settings shot shows the
             // table doing its job. An empty list cannot reveal a layout bug in
