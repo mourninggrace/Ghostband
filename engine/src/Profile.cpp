@@ -1219,9 +1219,29 @@ bool extractProfileBlock (const std::string& path, const std::string& key,
     return true;
 }
 
+// A song is not a profile. A song file names its instrument profiles by path, and
+// nothing stops one from naming ANOTHER song - or any other JSON file - as its
+// guitar; Save mappings and Calibrate then wrote straight into it (audit S-4,
+// 2026-11-28). A file with a "sections" list is a song, whatever it is being
+// used as, and is never written into.
+static bool isSongFile (const std::string& path)
+{
+    std::string text;
+    if (! readWholeFile (path, text)) return false;
+    std::string err;
+    const Json j = Json::parse (text, err);
+    return j.isObject() && j["sections"].isArray();
+}
+
 bool spliceProfileBlock (const std::string& path, const std::string& key,
                          const std::string& block, std::string& error)
 {
+    if (isSongFile (path))
+    {
+        error = path + ": this is a song file, not an instrument profile - not writing into it";
+        return false;
+    }
+
     std::string text;
     if (! spliceNamedBlock (path, "\"" + key + "\"", block, text))
     {
@@ -1235,6 +1255,12 @@ bool spliceProfileBlock (const std::string& path, const std::string& key,
 bool saveControlsInto (const std::string& path, const ControlSet& controls,
                        std::string& error)
 {
+    if (isSongFile (path))
+    {
+        error = path + ": this is a song file, not an instrument profile - not writing into it";
+        return false;
+    }
+
     std::string text;
     if (! spliceNamedBlock (path, "\"controls\"", controls.toJson(), text))
     {

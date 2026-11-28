@@ -24,6 +24,8 @@ A full bug and security audit, every finding verified and fixed one at a time (s
 - **Section rerolls are saved** with the song, takes, undo and gig.
 - **A section clicked before Play no longer skips the once-per-song controls**
   (the Archetype preset was never sent for that song).
+- **Save mappings and Calibrate refuse to write into a song file** - a song names its
+  instrument files by path and could name another song as its guitar.
 - **A seek or loop on the host's clock releases the notes that were sounding.**
 - **A reopened gig plays the seed and dials it saved** (the owner: "the gig should
   win"). The song file's own values used to replace them, so roll the dice, save

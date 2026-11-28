@@ -8147,6 +8147,37 @@ int main (int argc, char** argv)
                            + (hasB ? "second one's kept" : "second one's missing"));
             }
 
+            // A SONG IS NEVER WRITTEN INTO AS IF IT WERE A PROFILE (audit S-4,
+            // 2026-11-28): a song names its instrument files by path and could name
+            // another song as its guitar; Save mappings then wrote into it. A file
+            // with a "sections" list is a song and is refused, byte for byte untouched.
+            {
+                const juce::File song = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-song-as-profile.json");
+                song.replaceWithText (juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json").loadFileAsString());
+                const juce::String before = song.loadFileAsString();
+                gb::ControlSet cs;
+                gb::ControlDef d;
+                d.name = "x"; d.cc = 30; d.follows = "intensity";
+                cs.editable().push_back (d);
+                std::string e1, e2;
+                const bool a = gb::saveControlsInto (song.getFullPathName().toStdString(), cs, e1);
+                const bool b = gb::spliceProfileBlock (song.getFullPathName().toStdString(), "chord_zone", "\"chord_zone\": { }", e2);
+                const bool untouched = song.loadFileAsString() == before && ! song.withFileExtension ("json.bak").existsAsFile();
+                song.deleteFile();
+
+                // and a real profile still saves
+                const juce::File prof = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-real-profile.json");
+                prof.replaceWithText (juce::File ("C:/Projects/Ghostband/profiles/power-riffer.json").loadFileAsString());
+                std::string e3;
+                const bool c = gb::saveControlsInto (prof.getFullPathName().toStdString(), cs, e3);
+                prof.deleteFile();
+                prof.withFileExtension ("json.bak").deleteFile();
+                check (! a && ! b && untouched && c && e1.find ("song file") != std::string::npos,
+                       "Save mappings and Calibrate refuse to write into a song file, and still write into a real profile",
+                       juce::String (a || b ? "WROTE INTO A SONG" : "song refused") + ", " + (untouched ? "song untouched" : "SONG CHANGED")
+                           + ", " + (c ? "real profile saves" : "REAL PROFILE REFUSED: " + juce::String (e3)));
+            }
+
             // SAVING MAPPINGS INTO A PROFILE WITH AWKWARD COMMENTS (audit B-13,
             // 2026-11-28): the scanner that finds where a controls block ends
             // knew nothing of comments, so a quote in "// a 12" cab" flipped its
