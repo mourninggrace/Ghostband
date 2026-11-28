@@ -5,7 +5,7 @@ measured, not estimated; where something could not be measured yet, it says so.
 
 Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/releases).
 
-## [Unreleased]
+## [2.7.0] - 2026-11-28
 
 ### Removed - UJAM Iron 2 (uninstalled from the rig)
 - Its profiles (`vg-iron2.json`, `vg-iron2-player.json`) and research notes are gone, the
