@@ -7927,6 +7927,36 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // TWO INSTRUMENTS NEVER SHARE A CHANNEL, GUITAR 1'S SECOND ONE INCLUDED
+            // (audit B-6, 2026-11-28): MINDst Drums and Guitar Strum were both
+            // on 12, so after SwitchDrums mndst every song put drum hits and
+            // acoustic strokes on one wire. The shipped MINDst now sits on 15, and
+            // a drum kit that does land on the quiet guitar's channel makes
+            // the guitar move, not the kit.
+            {
+                const juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ghostband-harness-b6");
+                dir.deleteRecursively();
+                dir.createDirectory();
+                juce::String kitText = juce::File ("C:/Projects/Ghostband/profiles/mndst-drums.json").loadFileAsString();
+                const juce::File shipped = juce::File ("C:/Projects/Ghostband/profiles/mndst-drums.json");
+                const bool shippedOn15 = kitText.contains ("\"channel\": 15");
+                const juce::File clash = dir.getChildFile ("kit-on-12.json");
+                clash.replaceWithText (kitText.replace ("\"channel\": 15", "\"channel\": 12"));
+                juce::String plan = juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json").loadFileAsString();
+                plan = plan.replace ("profiles/ssd5-terry-date.json", clash.getFullPathName().replace ("\\", "/"));
+                const juce::File planFile = dir.getChildFile ("plan.json");
+                planFile.replaceWithText (plan);
+                GhostbandProcessor pc;
+                pc.loadPlan (planFile);
+                const int kitCh = pc.channelDrums.load(), quietCh = pc.guitarQuietChannelForTesting();
+                check (shipped.existsAsFile() && shippedOn15 && quietCh > 0 && kitCh == 12 && quietCh != kitCh
+                           && quietCh != pc.channelGuitar.load() && quietCh != pc.channelGuitar2.load(),
+                       "a drum kit on the quiet guitar's channel makes the guitar move, and the shipped MINDst no longer clashes",
+                       "kit on " + juce::String (kitCh) + ", Guitar Strum on " + juce::String (quietCh)
+                           + (shippedOn15 ? ", shipped MINDst on 15" : ", SHIPPED MINDST STILL ON 12"));
+                dir.deleteRecursively();
+            }
+
             // REMOVING THE KEY REMOVES ITS COPIES TOO (audit S-3, 2026-11-28): the
             // planner-key-unreadable-*.bin files kept as evidence are encrypted
             // copies of the real key and decrypt fine, so "Remove key" that left

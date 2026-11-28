@@ -433,6 +433,32 @@ bool GhostbandProcessor::resolveProfiles (juce::String& error)
             guitar2Profile.channel = wanted;
     }
 
+    // The same for guitar 1's second and third instruments (audit B-6,
+    // 2026-11-28): MINDst Drums and Guitar Strum were both on channel 12, so
+    // after SwitchDrums mndst every song put drum hits and acoustic strokes on
+    // one wire. Whichever of them lands on a channel another part already has
+    // moves to the first free one (12 up, then the low ones).
+    {
+        const auto taken = [&] (int c, const gb::PhraseProfile* self)
+        {
+            return c == kit.channel || c == bassProfile.channel
+                || (haveGuitar && c == guitarProfile.channel)
+                || (haveGuitar2 && c == guitar2Profile.channel)
+                || (havePiano && c == pianoProfile.channel)
+                || (haveGuitarQuiet && self != &guitarQuietProfile && c == guitarQuietProfile.channel)
+                || (haveGuitarPattern && self != &guitarPatternProfile && c == guitarPatternProfile.channel);
+        };
+        const auto settle = [&] (gb::PhraseProfile& p, bool present)
+        {
+            if (! present || ! taken (p.channel, &p)) return;
+            static const int order[] = { 12, 13, 14, 15, 16, 9, 8, 7, 6, 5, 4 };
+            for (int c : order)
+                if (! taken (c, &p)) { p.channel = c; return; }
+        };
+        settle (guitarQuietProfile, haveGuitarQuiet);
+        settle (guitarPatternProfile, haveGuitarPattern);
+    }
+
     // The Settings boxes show what the instruments are actually on.
     channelDrums.store   (kit.channel);
     channelBass.store    (bassProfile.channel);
@@ -2418,6 +2444,12 @@ bool GhostbandProcessor::guitarQuietInSong() const
 {
     const juce::ScopedLock sl (stateLock);
     return haveGuitarQuiet;
+}
+
+int GhostbandProcessor::guitarQuietChannelForTesting() const
+{
+    const juce::ScopedLock sl (stateLock);
+    return haveGuitarQuiet ? guitarQuietProfile.channel : -1;
 }
 
 bool GhostbandProcessor::guitarQuietReachable() const

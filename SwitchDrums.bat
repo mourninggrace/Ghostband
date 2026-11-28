@@ -9,7 +9,7 @@ rem and if MINDst turns out to have problems the way back should be one command
 rem rather than an edit across eleven files - which is the only reason anyone
 rem keeps a thing they have stopped using.
 rem
-rem   SwitchDrums mndst   - every song plays MINDst Drums   (channel 12)
+rem   SwitchDrums mndst   - every song plays MINDst Drums   (channel 15)
 rem   SwitchDrums ssd5    - every song plays SSD5 Terry Date (channel 10)
 rem   SwitchDrums         - says which is in use
 

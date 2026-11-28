@@ -969,6 +969,7 @@ public:
     // Guitar 1's quiet instrument, for the ACOU knob: whether the song has one,
     // whether its volume can be reached, whether a control is taught for it.
     bool        guitarQuietInSong() const;
+    int         guitarQuietChannelForTesting() const;   // the channel its notes go out on
     bool        guitarQuietReachable() const;
     bool        guitarQuietTaught() const;
 
