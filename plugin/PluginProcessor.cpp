@@ -581,9 +581,21 @@ static void deleteUnreadableKeyCopies();   // below, with clearPlannerKey
 
 bool GhostbandProcessor::setPlannerKey (const juce::String& key)
 {
-    const std::string plain = key.trim().toStdString();
+    std::string plain = key.trim().toStdString();
+
+    // The copy of the key made here is wiped on every way out.
+    struct Wipe { std::string& s; ~Wipe() { std::fill (s.begin(), s.end(), '\0'); } } wipe { plain };
+
     if (plain.empty())
         return false;
+
+    // A key is one run of visible characters. Anything else inside it - a space,
+    // a tab, an embedded CR/LF from a bad paste - would be sent as part of the
+    // x-api-key header, where a line break adds headers of its own to the request
+    // (audit S-5, 2026-11-28). Refused here, before it is ever stored.
+    for (const char c : plain)
+        if (static_cast<unsigned char> (c) <= 0x20 || static_cast<unsigned char> (c) == 0x7f)
+            return false;
 
     std::string cipher;
     if (! gbsecret::protect (plain, cipher))

@@ -8091,6 +8091,25 @@ int main (int argc, char** argv)
                 dir.deleteRecursively();
             }
 
+            // A PASTED KEY WITH A LINE BREAK OR A SPACE IN IT IS REFUSED (audit S-5,
+            // 2026-11-28): it goes out in the x-api-key header, where a CR/LF adds
+            // headers of its own. Surrounding whitespace is still trimmed as before.
+            {
+                GhostbandProcessor pq;
+                pq.clearPlannerKey();
+                const bool crlf  = pq.setPlannerKey ("sk-ant-abc\r\nX-Evil: 1");
+                const bool space = pq.setPlannerKey ("sk-ant abc");
+                const bool tab   = pq.setPlannerKey ("sk-ant\tabc");
+                const bool none  = pq.hasPlannerKey();
+                const bool good  = pq.setPlannerKey ("  sk-ant-api03-abcDEF_123-xyz  \r\n");
+                const bool kept  = pq.hasPlannerKey();
+                pq.clearPlannerKey();
+                check (! crlf && ! space && ! tab && ! none && good && kept,
+                       "a pasted key with a line break or a space inside is refused; one with only surrounding whitespace is trimmed and kept",
+                       juce::String (crlf || space || tab ? "BAD KEY ACCEPTED" : "bad keys refused") + ", " + (none ? "NOTHING SHOULD BE STORED" : "nothing stored")
+                           + ", " + (good && kept ? "good key kept" : "GOOD KEY REFUSED"));
+            }
+
             // REMOVING THE KEY REMOVES ITS COPIES TOO (audit S-3, 2026-11-28): the
             // planner-key-unreadable-*.bin files kept as evidence are encrypted
             // copies of the real key and decrypt fine, so "Remove key" that left
