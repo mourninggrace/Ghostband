@@ -8,6 +8,23 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
 ## [Unreleased]
 
 ### Added
+- **Ghostband runs an Archetype amp sim for the whole song** (the owner,
+  2026-11-28: "it is imperative that ghostband take control of all settings
+  within the archtype plugin"). Archetype caps its MIDI mappings, so not one
+  control per knob: per song, a whole factory preset chosen for the song's
+  style (20 of its 423, from Neural DSP's own tags - one preset sets all ~150
+  settings); per section, its input +-4 dB with intensity, leaving the
+  preset's voicing alone. `tools/archetype/make_archetype_map.py` writes
+  Archetype's MIDI-mapping file and adds the two controls to a profile.
+  Worked out from the owner's gig: a preset routing names its preset by the
+  JUCE hashCode64 of the preset file's full path (checked against two
+  presets). Over all 31 songs: one preset each, at the top, the right style.
+  Optional - no plugin is required.
+- **Controls can be sent `once`** (`"once": true`): a single time at the top
+  of the song instead of every section, ahead of everything else, and the
+  part's other controls keep out of the first beat. For messages that do
+  something heavy each time, like loading a preset. Profiles without it are
+  untouched. New check.
 - **A new "follows" option, `muted`.** A control that follows it is on in the
   sections where that part plays palm-muted and off in every other, so an amp
   sim's tightening pedal or noise gate can come on for the chugs (the owner,

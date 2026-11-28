@@ -112,13 +112,29 @@ the amp plugin, and the amp plugin's out to the audio output. Leave Guitar Strum
 out of it - it is an acoustic. Note that the ELEC knob now sits *before* the amp,
 so it works like a guitar's volume knob: turning it down also drives the amp less.
 
-An amp plugin with MIDI input can follow the song too, with no new feature in
-Ghostband: give the plugin a MIDI input on the electric's channel (a channel
-constrainer set to 13), right-click its Gain > **Enable MIDI Learn**, then in
-Ghostband's Settings add a control on the guitar, name it, and press **Teach**.
-Set it to follow `intensity` and give it a narrow range (about 45 to 75 per cent
-to start), and the amp's gain rises with each section. A control you add follows
-`intensity` straight away, so delete any you do not use.
+**Ghostband can run the amp sim for the whole song** - tested with Archetype:
+Misha Mansoor X, and `tools/archetype/make_archetype_map.py` sets it up:
+
+- **Per song, a whole preset.** A control `amp preset` follows the song's
+  style and loads one of Archetype's factory presets chosen for it - a tight,
+  dry rhythm sound for thrash, a crunchier one for hard rock, and so on (20
+  presets across the styles). One preset sets all of Archetype's ~150
+  settings. It is sent **once**, at the top of the song - a preset load is
+  heavy, so it never reloads mid-song.
+- **Per section, the input.** `amp input` follows `intensity`, about 4 dB
+  either side of 0, so the loud sections push the amp harder and the quiet
+  ones ease off - without touching anything the preset set.
+
+Set up once: give Archetype a MIDI input on the electric's channel (a channel
+constrainer set to 13); run the script, which writes Archetype's mapping file
+to `Documents\Ghostband\Archetype` and, with `--profile`, adds the two
+controls to the guitar profile; then in Archetype open **MIDI**, use its menu's
+**Open** on that file, and save the gig. Archetype keeps its MIDI mappings in
+the gig, not in a preset, so loading a preset never loses them.
+
+The `once` property works on any control (`"once": true` in a profile): for a
+message that does something heavy each time it arrives. The part's other
+controls then keep out of the song's first beat, so they land after the load.
 
 The lead guitar has three things it can do in a section:
 

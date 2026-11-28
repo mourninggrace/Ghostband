@@ -101,6 +101,15 @@ struct ControlDef
     // sits at p/(n-1), so the first is fully down and the last fully up.
     int positions = 0;
 
+    // Sent ONCE, at the very start of the song, instead of at every section
+    // (2026-11-22). For a control whose message does something heavy each
+    // time it arrives - loading an amp sim's whole preset - where re-sending
+    // the same value every section would reload it mid-song. Its value is the
+    // first section's; with "style" or "random once" that is the song's value
+    // anyway. A part with one of these holds its other first-beat controls
+    // back by a beat, so they land after the load, not under it.
+    bool once = false;
+
     bool isSwitch() const { return type == "switch"; }
     bool isSelect() const { return type == "select" && positions >= 2; }
 

@@ -7976,6 +7976,82 @@ int main (int argc, char** argv)
                            + juce::String (notesMoved) + " songs with notes moved, " + juce::String (othersMoved) + " with other controls moved");
             }
 
+            // "once" CONTROLS (2026-11-22, an amp sim's preset loaded by MIDI):
+            // sent a single time, at tick 0, ahead of everything else; the
+            // part's other controls then keep out of the first beat. A profile
+            // without one renders its controls exactly as it always did. And
+            // the flag survives being written and read back.
+            {
+                gb::PhraseProfile base;
+                gb::PhraseProfile::load ("C:/Projects/Ghostband/profiles/power-riffer.json", base, e);
+                gb::PhraseProfile withOnce = base, without = base;
+                gb::ControlDef preset;
+                preset.name = "amp preset"; preset.cc = 41; preset.follows = "style"; preset.type = "select";
+                preset.positions = 4; preset.once = true;
+                preset.picks.push_back ({ "default", { 1.0 / 3.0 } });
+                gb::ControlDef input;
+                input.name = "amp input"; input.cc = 42; input.follows = "intensity"; input.low = 0.4167; input.high = 0.5833;
+                withOnce.controls.editable().push_back (preset);
+                withOnce.controls.editable().push_back (input);
+                without.controls.editable().push_back (input);
+
+                gb::SongPlan p;
+                std::string pe;
+                gb::SongPlan::load ("C:/Projects/Ghostband/plans/preset-thrash.json", p, pe);
+                const gb::RenderResult r1 = gb::renderPerformance (p, kit, bass, &withOnce, &piano, &gtr2);
+                const gb::RenderResult r2 = gb::renderPerformance (p, kit, bass, &without, &piano, &gtr2);
+                gb::MidiTrack t1, t2;
+                withOnce.render (r1.performance.guitar, t1);
+                without.render (r2.performance.guitar, t2);
+
+                int presetSends = 0, presetTick = -1, presetValue = -1, firstInput1 = -1, firstInput2 = -1, inputs1 = 0, inputs2 = 0;
+                for (const gb::MidiEvent& m : t1.events)
+                    if (m.bytes.size() >= 3 && (m.bytes[0] & 0xF0) == 0xB0)
+                    {
+                        if (m.bytes[1] == 41) { ++presetSends; presetTick = m.tick; presetValue = m.bytes[2]; }
+                        if (m.bytes[1] == 42) { ++inputs1; if (firstInput1 < 0 || m.tick < firstInput1) firstInput1 = m.tick; }
+                    }
+                for (const gb::MidiEvent& m : t2.events)
+                    if (m.bytes.size() >= 3 && (m.bytes[0] & 0xF0) == 0xB0 && m.bytes[1] == 42)
+                    { ++inputs2; if (firstInput2 < 0 || m.tick < firstInput2) firstInput2 = m.tick; }
+
+                int intents = 0, firstIntent = -1;
+                for (const gb::ControlIntent& c : r2.performance.guitar.controls)
+                    if (c.control == "amp input") { ++intents; if (firstIntent < 0 || c.tick < firstIntent) firstIntent = c.tick; }
+
+                // A song whose guitar 1 plays from the very first beat: there the
+                // first section's input waits exactly one beat for the load.
+                gb::SongPlan p0;
+                gb::SongPlan::load ("C:/Projects/Ghostband/plans/preset-alt-rock-2.json", p0, pe);
+                const gb::RenderResult r0 = gb::renderPerformance (p0, kit, bass, &withOnce, &piano, &gtr2);
+                gb::MidiTrack t0;
+                withOnce.render (r0.performance.guitar, t0);
+                int firstInput0 = -1, firstIntent0 = -1;
+                for (const gb::ControlIntent& c : r0.performance.guitar.controls)
+                    if (c.control == "amp input" && (firstIntent0 < 0 || c.tick < firstIntent0)) firstIntent0 = c.tick;
+                for (const gb::MidiEvent& m : t0.events)
+                    if (m.bytes.size() >= 3 && (m.bytes[0] & 0xF0) == 0xB0 && m.bytes[1] == 42
+                        && (firstInput0 < 0 || m.tick < firstInput0)) firstInput0 = m.tick;
+
+                gb::ControlSet back;
+                const juce::File tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-once.json");
+                tmp.replaceWithText ("{ \"channel\": 13,\n  " + juce::String (withOnce.controlsJson()) + "\n}");
+                gb::PhraseProfile reread;
+                const bool readOk = gb::PhraseProfile::load (tmp.getFullPathName().toStdString(), reread, pe);
+                bool onceBack = false;
+                for (const gb::ControlDef& d : reread.controls.all()) if (d.name == "amp preset") onceBack = d.once;
+                tmp.deleteFile();
+
+                check (presetSends == 1 && presetTick == 0 && presetValue == 42 && firstInput1 >= gb::kPPQ
+                           && inputs1 == inputs2 && inputs2 == intents && firstInput2 == std::max (0, firstIntent - base.phraseLeadTicks)
+                           && readOk && onceBack && firstIntent0 == 0 && firstInput0 == gb::kPPQ,
+                       "a \"once\" control goes out a single time at the top, ahead of the rest; without one nothing moves",
+                       "preset " + juce::String (presetSends) + "x at tick " + juce::String (presetTick) + " = " + juce::String (presetValue)
+                           + ", first input " + juce::String (firstInput1) + " (without once: " + juce::String (firstInput2) + ", "
+                           + juce::String (inputs2) + "/" + juce::String (intents) + "), round trip " + (onceBack ? "kept" : "LOST")
+                           + ", first-beat song: input at " + juce::String (firstInput0) + " for an intent at " + juce::String (firstIntent0));
+            }
+
             // A STROKE INSTRUMENT GETS A FRETTED CHORD UNDER EVERY STROKE
             // (2026-10-09, Power Riffer / Guitar Strum replace Iron 2). Over a
             // song: each stroke key lands while exactly one chord key is held,

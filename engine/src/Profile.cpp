@@ -1,4 +1,5 @@
 #include "ghostband/Profile.h"
+#include "ghostband/Groove.h"
 #include "ghostband/Json.h"
 #include "ghostband/MidiFile.h"
 
@@ -155,6 +156,7 @@ static void loadControls (const Json& j, ControlSet& out)
             c.low       = def.numberOr ("low", 0.0);
             c.high      = def.numberOr ("high", 1.0);
             c.positions = clampInt (def.intOr ("positions", 0), 0, 128);
+            c.once      = def.boolOr ("once", false);
 
             const Json& picks = def["picks"];
             if (picks.isObject())
@@ -691,20 +693,43 @@ bool ControlSet::hasLevelControl() const
 void ControlSet::render (const std::vector<ControlIntent>& intents, int channel,
                          int leadTicks, MidiTrack& track) const
 {
+    const auto defFor = [this] (const ControlIntent& c) -> const ControlDef*
+    {
+        for (const ControlDef& d : defs)
+            if (d.name == c.control) return &d;
+        return nullptr;
+    };
+    const auto sendable = [] (const ControlDef* def, const ControlIntent& c)
+    {
+        return def != nullptr && def->cc >= 0
+            && ! ((def->follows == "none" && ! c.pinned) || def->follows == "level");
+    };
+    const auto valueOf = [] (const ControlIntent& c)
+    {
+        return clampInt (static_cast<int> (c.amount * 127.0 + 0.5), 0, 127);
+    };
+
+    // The "once" controls first, at the top of the song, each a single time -
+    // first, so in the same tick they arrive ahead of everything else.
+    std::vector<const ControlDef*> sentOnce;
     for (const ControlIntent& c : intents)
     {
-        const ControlDef* def = nullptr;
-        for (const ControlDef& d : defs)
-            if (d.name == c.control) { def = &d; break; }
+        const ControlDef* def = defFor (c);
+        if (! sendable (def, c) || ! def->once) continue;
+        if (std::find (sentOnce.begin(), sentOnce.end(), def) != sentOnce.end()) continue;
+        sentOnce.push_back (def);
+        track.addCC (0, channel, def->cc, valueOf (c));
+    }
 
-        if (def == nullptr || def->cc < 0)
-            continue;
-
-        if ((def->follows == "none" && ! c.pinned) || def->follows == "level")
-            continue;
-
-        const int value = clampInt (static_cast<int> (c.amount * 127.0 + 0.5), 0, 127);
-        track.addCC (std::max (0, c.tick - leadTicks), channel, def->cc, value);
+    // Then the rest, as they always were - except that with a "once" control
+    // in the part, nothing else goes out in the song's first beat, so the load
+    // it triggers is not racing the controls meant to sit on top of it.
+    const int settle = sentOnce.empty() ? 0 : kPPQ;
+    for (const ControlIntent& c : intents)
+    {
+        const ControlDef* def = defFor (c);
+        if (! sendable (def, c) || def->once) continue;
+        track.addCC (std::max (settle, c.tick - leadTicks), channel, def->cc, valueOf (c));
     }
 }
 
@@ -878,6 +903,7 @@ std::string ControlSet::toJson() const
                                  : std::string())
              + ", \"low\": " + num (c.low)
              + ", \"high\": " + num (c.high)
+             + (c.once ? ", \"once\": true" : "")
              + [&c, &q, &num]
                {
                    if (c.picks.empty()) return std::string();
