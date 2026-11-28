@@ -7927,6 +7927,66 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A SEEK OR LOOP ON THE HOST'S CLOCK RELEASES WHAT IS SOUNDING (audit
+            // B-4, 2026-11-28): with the plan's tempo switched off, the host's
+            // position drives the song, and a jump skipped the stretch holding the
+            // note-offs of whatever was ringing - those notes hung, and every loop
+            // pass added another. Every note that was down before the jump is
+            // released in the block where the position jumps.
+            {
+                GhostbandProcessor ps;
+                ps.loadPlan (juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json"));
+                ps.usePlanTempo.store (false);
+                const double sr = 48000.0; const int bs = 512;
+                ps.setRateAndBufferSizeDetails (sr, bs);
+                ps.prepareToPlay (sr, bs);
+                FakePlayHead ph; ph.playing = true; ph.bpm = ps.getPlanBpm(); ps.setPlayHead (&ph);
+                juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer m;
+                std::map<std::pair<int, int>, int> down;     // (channel, note) -> note-ons minus note-offs
+                const double ppqPerBlock = (static_cast<double> (bs) / sr) * (ph.bpm / 60.0);
+                const auto run = [&] (int blk, double ppq, bool& jumped, std::set<std::pair<int, int>>* releasedHere)
+                {
+                    ph.ppq = ppq;
+                    buf.clear(); m.clear();
+                    ps.processBlock (buf, m);
+                    jumped = true;
+                    for (const juce::MidiMessageMetadata e : m)
+                    {
+                        const auto msg = e.getMessage();
+                        const auto key = std::make_pair (msg.getChannel(), msg.getNoteNumber());
+                        if (msg.isNoteOn()) ++down[key];
+                        else if (msg.isNoteOff() || (msg.isController() && msg.getControllerNumber() == 123))
+                        {
+                            if (msg.isNoteOff() && down[key] > 0) { --down[key]; if (releasedHere) releasedHere->insert (key); }
+                            if (msg.isController()) { for (auto& d : down) if (d.first.first == msg.getChannel()) { if (d.second > 0 && releasedHere) releasedHere->insert (d.first); d.second = 0; } }
+                        }
+                    }
+                    (void) blk;
+                };
+                bool dummy = false;
+                // play on from the host's bar 1 into the song until something is sounding
+                int blk = 0;
+                const double startPpq = 4.0 * 4.0 * 5;            // the host starts on song bar 6, inside the riff
+                for (; blk < 400; ++blk)
+                {
+                    run (blk, startPpq + blk * ppqPerBlock, dummy, nullptr);
+                    int sounding = 0;
+                    for (const auto& d : down) if (d.second > 0 && d.first.first != 10) ++sounding;
+                    if (sounding > 0) break;
+                }
+                std::set<std::pair<int, int>> before;
+                for (const auto& d : down) if (d.second > 0) before.insert (d.first);
+                // the host loops back: the position jumps by many beats in one block
+                std::set<std::pair<int, int>> released;
+                run (blk + 1, 0.0, dummy, &released);
+                int hung = 0;
+                for (const auto& k : before) if (released.count (k) == 0) ++hung;
+                ps.setPlayHead (nullptr);
+                check (! before.empty() && hung == 0,
+                       "a seek or loop on the host's clock releases the notes that were sounding",
+                       juce::String ((int) before.size()) + " notes sounding before the jump, " + juce::String (hung) + " left hanging");
+            }
+
             // A SONG HAS A TOTAL LENGTH (audit B-16, 2026-11-28): 128 sections of
             // 256 bars each was accepted - a 4.7-second, 2.5 GB render on the
             // host's message thread at every dial nudge. It now ends where the

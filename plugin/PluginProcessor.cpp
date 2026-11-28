@@ -4571,7 +4571,17 @@ void GhostbandProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         if (gap < blockTicks * 0.5)
             windowStart = nextExpectedTick;
         else
+        {
             ++diagnostics.stitchMisses;
+
+            // On the HOST's clock a jump is the host seeking or looping, and the
+            // notes sounding at that moment have their note-offs in the stretch
+            // being skipped - they would hang, and a loop adds another unreleased
+            // note-on every pass (audit B-4, 2026-11-28). Release them. On the
+            // plan's own clock the position never jumps, so this never fires.
+            if (! ownClock)
+                sendAllNotesOff (midi, 0);
+        }
     }
     ++diagnostics.blocks;
 
