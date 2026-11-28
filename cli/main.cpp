@@ -53,6 +53,15 @@ std::string resolvePath (const std::string& argv0, const std::string& path)
     return path;   // let the caller report a clean "could not open" error
 }
 
+// A profile named inside a song (never the song's own path, which the person
+// typed): a network path there is refused outright (audit S-2) - the empty name
+// fails the load with an ordinary "could not open" instead of touching the host.
+std::string resolveProfilePath (const std::string& argv0, const std::string& path)
+{
+    if (gb::isNetworkPath (path)) return std::string();
+    return resolvePath (argv0, path);
+}
+
 std::string baseName (const std::string& path)
 {
     const size_t slash = path.find_last_of ("/\\");
@@ -331,14 +340,14 @@ int main (int argc, char** argv)
     DrumProfile kit;
     BassProfile bass;
 
-    const std::string drumPath = resolvePath (argv0, plan.drumProfile);
+    const std::string drumPath = resolveProfilePath (argv0, plan.drumProfile);
     if (! DrumProfile::load (drumPath, kit, error))
     {
         std::cerr << "ghostband: " << error << "\n";
         return 1;
     }
 
-    const std::string bassPath = resolvePath (argv0, plan.bassProfile);
+    const std::string bassPath = resolveProfilePath (argv0, plan.bassProfile);
     if (! BassProfile::load (bassPath, bass, error))
     {
         std::cerr << "ghostband: " << error << "\n";
@@ -352,7 +361,7 @@ int main (int argc, char** argv)
 
     if (! plan.guitarProfile.empty())
     {
-        const std::string path = resolvePath (argv0, plan.guitarProfile);
+        const std::string path = resolveProfilePath (argv0, plan.guitarProfile);
         if (! PhraseProfile::load (path, guitarProfile, error))
         {
             std::cerr << "ghostband: " << error << "\n";
@@ -365,7 +374,7 @@ int main (int argc, char** argv)
     bool haveGuitarQuiet = false;
     if (! plan.guitarQuietProfile.empty())
     {
-        const std::string path = resolvePath (argv0, plan.guitarQuietProfile);
+        const std::string path = resolveProfilePath (argv0, plan.guitarQuietProfile);
         if (! PhraseProfile::load (path, guitarQuietProfile, error))
         {
             std::cerr << "ghostband: " << error << "\n";
@@ -378,7 +387,7 @@ int main (int argc, char** argv)
     bool haveGuitarPattern = false;
     if (! plan.guitarPatternProfile.empty())
     {
-        const std::string path = resolvePath (argv0, plan.guitarPatternProfile);
+        const std::string path = resolveProfilePath (argv0, plan.guitarPatternProfile);
         if (! PhraseProfile::load (path, guitarPatternProfile, error))
         {
             std::cerr << "ghostband: " << error << "\n";
@@ -389,7 +398,7 @@ int main (int argc, char** argv)
 
     if (! plan.guitar2Profile.empty())
     {
-        const std::string path = resolvePath (argv0, plan.guitar2Profile);
+        const std::string path = resolveProfilePath (argv0, plan.guitar2Profile);
         if (! PhraseProfile::load (path, guitar2Profile, error))
         {
             std::cerr << "ghostband: " << error << "\n";
@@ -400,7 +409,7 @@ int main (int argc, char** argv)
 
     if (! plan.pianoProfile.empty())
     {
-        const std::string path = resolvePath (argv0, plan.pianoProfile);
+        const std::string path = resolveProfilePath (argv0, plan.pianoProfile);
         if (! PhraseProfile::load (path, pianoProfile, error))
         {
             std::cerr << "ghostband: " << error << "\n";

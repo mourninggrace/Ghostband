@@ -7927,6 +7927,32 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A SONG CANNOT SEND GHOSTBAND TO ANOTHER MACHINE (audit S-2,
+            // 2026-11-28): even asking whether a network file exists makes
+            // Windows connect there and hand over the user's login hash. Network
+            // paths are refused before anything touches them - a song naming one
+            // as an instrument file falls back to generic chords, a saved gig
+            // naming one as its song loads nothing - and ordinary paths are untouched.
+            {
+                const bool refused = gb::isNetworkPath ("\\\\host\\share\\x.json") && gb::isNetworkPath ("//host/share/x.json")
+                                  && gb::isNetworkPath ("\\\\?\\C:\\x.json") && gb::isNetworkPath ("\\\\.\\pipe\\x");
+                const bool allowed = ! gb::isNetworkPath ("profiles/power-riffer.json") && ! gb::isNetworkPath ("C:\\Users\\a\\x.json")
+                                  && ! gb::isNetworkPath ("C:/Users/a/x.json") && ! gb::isNetworkPath ("")
+                                  && ! gb::isNetworkPath ("/") && ! gb::isNetworkPath ("\\");
+                juce::String plan = juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json").loadFileAsString();
+                plan = plan.replace ("profiles/power-riffer.json", "\\\\\\\\host.invalid\\\\share\\\\guitar.json");
+                const juce::File f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-unc-plan.json");
+                f.replaceWithText (plan);
+                GhostbandProcessor pu;
+                pu.loadPlan (f);
+                const bool fellBack = pu.getStatus().guitarProfile.contains ("generic");
+                f.deleteFile();
+                check (refused && allowed && fellBack,
+                       "network paths are refused, ordinary paths are not, and a song naming one falls back instead of reaching out",
+                       juce::String (refused ? "refused" : "NOT REFUSED") + ", " + (allowed ? "normal paths ok" : "NORMAL PATH REFUSED")
+                           + ", song with a network guitar plays as \"" + pu.getStatus().guitarProfile + "\"");
+            }
+
             // TWO INSTRUMENTS NEVER SHARE A CHANNEL, GUITAR 1'S SECOND ONE INCLUDED
             // (audit B-6, 2026-11-28): MINDst Drums and Guitar Strum were both
             // on 12, so after SwitchDrums mndst every song put drum hits and

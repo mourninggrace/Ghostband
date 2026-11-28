@@ -60,6 +60,17 @@ struct SectionPlan
     unsigned    reroll      = 0;
 };
 
+// A path that points at another machine: \\host\share\x.json, //host/share/x.json
+// (and the \\?\ and \\.\ forms, which are never what a song means). A song or
+// a saved gig names its instrument files by path, and merely checking that such
+// a file exists makes Windows open a connection to that host - and send the
+// user's login hash along with it (audit S-2, 2026-11-28). Nothing a song needs
+// lives there, so these are refused before anything touches them.
+inline bool isNetworkPath (const std::string& p)
+{
+    return p.size() >= 2 && ((p[0] == '\\' && p[1] == '\\') || (p[0] == '/' && p[1] == '/'));
+}
+
 struct SongPlan
 {
     std::string title  = "Untitled";

@@ -288,6 +288,10 @@ bool GhostbandProcessor::resolveProfiles (juce::String& error)
 
     auto resolve = [&base, &bundleResources] (const std::string& p) -> juce::String
     {
+        // Never reach for another machine because a song file said to (S-2).
+        if (gb::isNetworkPath (p))
+            return {};
+
         const juce::String path (p);
 
         if (base != juce::File())
@@ -5070,8 +5074,11 @@ void GhostbandProcessor::setStateInformation (const void* data, int sizeInBytes)
     channelGuitar2.store (juce::jlimit (1, 16, xml->getIntAttribute ("chGuitar2", 11)));
     channelPiano.store  (juce::jlimit (1, 16, xml->getIntAttribute ("chPiano", 3)));
 
-    const juce::File file (xml->getStringAttribute ("plan"));
-    if (file.existsAsFile())
+    // The song a saved gig names. A gig file is data from wherever it came from:
+    // a network path here would be followed the moment the gig opens (S-2).
+    const juce::String planPathInState = xml->getStringAttribute ("plan");
+    const juce::File file (gb::isNetworkPath (planPathInState.toStdString()) ? juce::String() : planPathInState);
+    if (file != juce::File() && file.existsAsFile())
         loadPlan (file);
     else
         stateChanged.sendChangeMessage();
