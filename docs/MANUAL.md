@@ -121,6 +121,10 @@ Misha Mansoor X, and `tools/archetype/make_archetype_map.py` sets it up:
   presets across the styles). One preset sets all of Archetype's ~150
   settings. It is sent **once**, at the top of the song - a preset load is
   heavy, so it never reloads mid-song.
+- **Per preset, a level trim.** `amp output` sets the chosen preset's own
+  output level plus a trim in dB from the script's `TRIM_DB` table, so presets
+  that come out louder than others can be evened out. It follows `paired`: a
+  value for each position of another select (`paired_with`, `by_position`).
 - **Per section, the input.** `amp input` follows `intensity`, about 4 dB
   either side of 0, so the loud sections push the amp harder and the quiet
   ones ease off - without touching anything the preset set.

@@ -157,6 +157,11 @@ static void loadControls (const Json& j, ControlSet& out)
             c.high      = def.numberOr ("high", 1.0);
             c.positions = clampInt (def.intOr ("positions", 0), 0, 128);
             c.once      = def.boolOr ("once", false);
+            c.pairedWith = def.stringOr ("paired_with", "");
+            const Json& byPos = def["by_position"];
+            if (byPos.isArray())
+                for (size_t k = 0; k < byPos.size(); ++k)
+                    c.byPosition.push_back (std::clamp (byPos[k].asNumber (0.0), 0.0, 1.0));
 
             const Json& picks = def["picks"];
             if (picks.isObject())
@@ -904,6 +909,15 @@ std::string ControlSet::toJson() const
              + ", \"low\": " + num (c.low)
              + ", \"high\": " + num (c.high)
              + (c.once ? ", \"once\": true" : "")
+             + (c.pairedWith.empty() ? std::string() : ", \"paired_with\": " + q (c.pairedWith))
+             + [&c, &num]
+               {
+                   if (c.byPosition.empty()) return std::string();
+                   std::string p = ", \"by_position\": [";
+                   for (size_t k = 0; k < c.byPosition.size(); ++k)
+                       p += (k ? ", " : "") + num (c.byPosition[k]);
+                   return p + "]";
+               }()
              + [&c, &q, &num]
                {
                    if (c.picks.empty()) return std::string();

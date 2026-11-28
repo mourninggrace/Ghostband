@@ -7991,8 +7991,12 @@ int main (int argc, char** argv)
                 preset.picks.push_back ({ "default", { 1.0 / 3.0 } });
                 gb::ControlDef input;
                 input.name = "amp input"; input.cc = 42; input.follows = "intensity"; input.low = 0.4167; input.high = 0.5833;
+                gb::ControlDef trim;
+                trim.name = "amp output"; trim.cc = 43; trim.follows = "paired"; trim.pairedWith = "amp preset";
+                trim.byPosition = { 0.1, 0.2, 0.3, 0.4 };
                 withOnce.controls.editable().push_back (preset);
                 withOnce.controls.editable().push_back (input);
+                withOnce.controls.editable().push_back (trim);
                 without.controls.editable().push_back (input);
 
                 gb::SongPlan p;
@@ -8004,12 +8008,14 @@ int main (int argc, char** argv)
                 withOnce.render (r1.performance.guitar, t1);
                 without.render (r2.performance.guitar, t2);
 
-                int presetSends = 0, presetTick = -1, presetValue = -1, firstInput1 = -1, firstInput2 = -1, inputs1 = 0, inputs2 = 0;
+                int presetSends = 0, presetTick = -1, presetValue = -1, firstInput1 = -1, firstInput2 = -1, inputs1 = 0, inputs2 = 0,
+                    trims = 0, trimWrong = 0, firstTrim = -1;
                 for (const gb::MidiEvent& m : t1.events)
                     if (m.bytes.size() >= 3 && (m.bytes[0] & 0xF0) == 0xB0)
                     {
                         if (m.bytes[1] == 41) { ++presetSends; presetTick = m.tick; presetValue = m.bytes[2]; }
                         if (m.bytes[1] == 42) { ++inputs1; if (firstInput1 < 0 || m.tick < firstInput1) firstInput1 = m.tick; }
+                        if (m.bytes[1] == 43) { ++trims; if (m.bytes[2] != 25) ++trimWrong; if (firstTrim < 0 || m.tick < firstTrim) firstTrim = m.tick; }
                     }
                 for (const gb::MidiEvent& m : t2.events)
                     if (m.bytes.size() >= 3 && (m.bytes[0] & 0xF0) == 0xB0 && m.bytes[1] == 42)
@@ -8039,17 +8045,25 @@ int main (int argc, char** argv)
                 gb::PhraseProfile reread;
                 const bool readOk = gb::PhraseProfile::load (tmp.getFullPathName().toStdString(), reread, pe);
                 bool onceBack = false;
-                for (const gb::ControlDef& d : reread.controls.all()) if (d.name == "amp preset") onceBack = d.once;
+                bool pairedBack = false;
+                for (const gb::ControlDef& d : reread.controls.all())
+                {
+                    if (d.name == "amp preset") onceBack = d.once;
+                    if (d.name == "amp output") pairedBack = d.follows == "paired" && d.pairedWith == "amp preset" && d.byPosition.size() == 4;
+                }
                 tmp.deleteFile();
 
                 check (presetSends == 1 && presetTick == 0 && presetValue == 42 && firstInput1 >= gb::kPPQ
                            && inputs1 == inputs2 && inputs2 == intents && firstInput2 == std::max (0, firstIntent - base.phraseLeadTicks)
-                           && readOk && onceBack && firstIntent0 == 0 && firstInput0 == gb::kPPQ,
-                       "a \"once\" control goes out a single time at the top, ahead of the rest; without one nothing moves",
+                           && readOk && onceBack && firstIntent0 == 0 && firstInput0 == gb::kPPQ
+                           && trims == inputs1 && trimWrong == 0 && firstTrim >= gb::kPPQ && pairedBack,
+                       "a \"once\" control goes out a single time at the top, ahead of the rest; a \"paired\" one follows its choice; without them nothing moves",
                        "preset " + juce::String (presetSends) + "x at tick " + juce::String (presetTick) + " = " + juce::String (presetValue)
                            + ", first input " + juce::String (firstInput1) + " (without once: " + juce::String (firstInput2) + ", "
                            + juce::String (inputs2) + "/" + juce::String (intents) + "), round trip " + (onceBack ? "kept" : "LOST")
-                           + ", first-beat song: input at " + juce::String (firstInput0) + " for an intent at " + juce::String (firstIntent0));
+                           + ", first-beat song: input at " + juce::String (firstInput0) + " for an intent at " + juce::String (firstIntent0)
+                           + "; paired trim " + juce::String (trims) + "x, " + juce::String (trimWrong) + " wrong, first at " + juce::String (firstTrim)
+                           + (pairedBack ? ", kept" : ", LOST"));
             }
 
             // A STROKE INSTRUMENT GETS A FRETTED CHORD UNDER EVERY STROKE

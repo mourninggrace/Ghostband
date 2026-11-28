@@ -42,6 +42,8 @@ struct ControlDef
     // lead      - up when this part leads, down when it supports
     // peaks     - on for choruses and solos, off in quiet sections
     // rising    - climbs across the song, for something that should build
+    // paired    - the value listed for the position another select is on
+    //             (see pairedWith / byPosition below)
     // muted     - on where this part plays PALM-MUTED, off everywhere else
     //             (2026-11-22). For a state that belongs to the chugs: a
     //             tightening pedal, a noise gate. Like "fixed" it is a state
@@ -109,6 +111,14 @@ struct ControlDef
     // anyway. A part with one of these holds its other first-beat controls
     // back by a beat, so they land after the load, not under it.
     bool once = false;
+
+    // follows "paired" (2026-11-28): a value FOR EACH POSITION of another
+    // control, a select that follows "style" - `pairedWith` names it,
+    // `byPosition[p]` (0..1 of the controller) is what this one sends while
+    // that one sits on position p. For a setting that belongs to a choice, not
+    // to the song: an amp sim's output trim for whichever preset the song got.
+    std::string pairedWith;
+    std::vector<double> byPosition;
 
     bool isSwitch() const { return type == "switch"; }
     bool isSelect() const { return type == "select" && positions >= 2; }

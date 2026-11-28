@@ -2333,12 +2333,15 @@ static void addControls (const ControlSet* set, const std::string& profileId,
         const bool rollsOncePerSong  = def.follows == "random once";
         const bool byStyle           = def.follows == "style";
 
-        if (byStyle)
+        // What a "style" control picks for this song: the song's style's list,
+        // else "default"; -1 when it has neither (it is then left alone). One
+        // of them for the whole song, from the control's own stream: a reroll
+        // may choose another, and no note anywhere moves.
+        const auto styleChoice = [&style, &profileId, songSeed] (const ControlDef& d)
         {
-            // The song's style's list, else "default", else leave it alone.
             const std::vector<double>* list = nullptr;
             const std::vector<double>* fallback = nullptr;
-            for (const auto& entry : def.picks)
+            for (const auto& entry : d.picks)
             {
                 std::string keys = "," + entry.first + ",";
                 keys.erase (std::remove (keys.begin(), keys.end(), ' '), keys.end());
@@ -2347,12 +2350,36 @@ static void addControls (const ControlSet* set, const std::string& profileId,
             }
             if (list == nullptr) list = fallback;
             if (list == nullptr || list->empty())
-                continue;
+                return -1.0;
+            Rng pickRng (deriveSeed (songSeed, hashString (profileId + "/" + d.name + "/style")));
+            return (*list)[static_cast<size_t> (pickRng.below (static_cast<int> (list->size())))];
+        };
 
-            // One of them for the whole song, from the control's own stream:
-            // a reroll may choose another, and no note anywhere moves.
-            Rng pickRng (deriveSeed (songSeed, hashString (profileId + "/" + def.name + "/style")));
-            const double v = (*list)[static_cast<size_t> (pickRng.below (static_cast<int> (list->size())))];
+        // "paired": the value listed for the position its select is on.
+        if (def.follows == "paired")
+        {
+            const ControlDef* lead = nullptr;
+            for (const ControlDef& d : set->all())
+                if (d.name == def.pairedWith) { lead = &d; break; }
+            if (lead == nullptr || ! lead->isSelect() || lead->follows != "style" || def.byPosition.empty())
+                continue;
+            const double v = styleChoice (*lead);
+            if (v < 0.0)
+                continue;
+            const int pos = static_cast<int> (lead->valueAt (v) * (lead->positions - 1) + 0.5);
+            ControlIntent c;
+            c.tick    = tick;
+            c.control = def.name;
+            c.amount  = def.byPosition[static_cast<size_t> (std::clamp (pos, 0, static_cast<int> (def.byPosition.size()) - 1))];
+            out.push_back (c);
+            continue;
+        }
+
+        if (byStyle)
+        {
+            const double v = styleChoice (def);
+            if (v < 0.0)
+                continue;
 
             ControlIntent c;
             c.tick    = tick;

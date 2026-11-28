@@ -3068,7 +3068,7 @@ GhostbandEditor::GhostbandEditor (GhostbandProcessor& p)
         addChildComponent (*e);
     }
     for (const char* f : { "intensity", "lead", "peaks", "muted", "rising",
-                           "random", "random once", "style", "capo", "level", "fixed", "none" })
+                           "random", "random once", "style", "paired", "capo", "level", "fixed", "none" })
         ctlFollows.addItem (f, ctlFollows.getNumItems() + 1);
     for (const char* t : { "knob", "switch", "select" })
         ctlType.addItem (t, ctlType.getNumItems() + 1);

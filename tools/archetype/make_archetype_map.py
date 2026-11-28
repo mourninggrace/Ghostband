@@ -7,6 +7,7 @@ What it makes:
   1. Archetype's MIDI-mapping file (load it in Archetype: MIDI > menu > Open):
        CC 41 (CC Preset)   one routing per preset below; the CC VALUE picks it
        CC 42 (CC Absolute) Input Gain, -24..+24 dB across the CC
+       CC 43 (CC Absolute) Output Gain, -24..+24 dB across the CC
   2. The two Ghostband controls that drive it, as a "controls" block for the
      guitar profile:
        "amp preset" - a select that follows the song's STYLE, sent ONCE at the
@@ -14,6 +15,9 @@ What it makes:
        "amp input"  - a knob that follows INTENSITY, +-4 dB around 0, so loud
                       sections push the amp harder without touching anything
                       the preset set
+       "amp output" - the chosen preset's OWN output level plus its trim in
+                      TRIM_DB below ("paired" with "amp preset"), so presets
+                      that come out louder than others can be evened out
 
 Why presets and not one control per knob: Archetype has about 150 settings and
 caps how many MIDI mappings it takes. One preset sets all of them, and its 423
@@ -34,6 +38,7 @@ PRESET_ROOT = r'C:\ProgramData\Neural DSP\Archetype Misha Mansoor X'
 CHANNEL = 13          # guitar 1's channel; routings store it 0-based
 CC_PRESET = 41
 CC_INPUT = 42
+CC_OUTPUT = 43
 INPUT_DB = 4.0        # the input knob's swing either side of 0 dB
 
 # Ghostband style -> presets (relative to PRESET_ROOT), first-choice first.
@@ -53,6 +58,55 @@ BY_STYLE = {
     'ballad':       [r'Artists\Francois Barrillon\Vintage Rock Tone.xml', r'Artists\John Arnold\Tape Crunch Supreme.xml'],
     'default':      [r'Misha Mansoor\Solid Rhythm.xml'],
 }
+
+
+# Per-preset level trim in dB, added to the preset's own output level. 0 = the
+# preset exactly as its designer left it. Set by ear: louder presets negative.
+TRIM_DB = {
+}
+
+
+def preset_output_db(path):
+    """The preset's own Output Gain (dB), read from its file (a JUCE ValueTree in binary)."""
+    import struct
+    b = open(path, 'rb').read()
+
+    def cint(i):
+        n = b[i]; i += 1
+        neg = n & 0x80; n &= 0x7F
+        v = int.from_bytes(b[i:i + n], 'little') if n else 0
+        return (-v if neg else v), i + n
+
+    def text(i):
+        j = b.index(0, i)
+        return b[i:j].decode('utf-8', 'replace'), j + 1
+
+    def tree(i):
+        _, i = text(i)
+        n, i = cint(i)
+        found = None
+        for _ in range(n):
+            k, i = text(i)
+            size, i = cint(i)
+            data = b[i:i + size] if size > 0 else b''
+            i += max(size, 0)
+            if k == 'outputGain' and data:
+                marker, body = data[0], data[1:]
+                if marker == 5:
+                    found = float(body.rstrip(b'\0').decode())
+                elif marker == 4:
+                    found = struct.unpack('<d', body[:8])[0]
+                elif marker == 1:
+                    found = float(struct.unpack('<i', body[:4])[0])
+        kids, i = cint(i)
+        for _ in range(kids):
+            v, i = tree(i)
+            if found is None and v is not None:
+                found = v
+        return found, i
+
+    v, _ = tree(0)
+    return 0.0 if v is None else v
 
 
 def hash64(s):
@@ -95,6 +149,12 @@ def build():
                         % (hash64(full), CHANNEL - 1, CC_PRESET, values[k]))
     routings.append('    <routing type="cc_absolute" target="inputGain" midiChannel="%d" data1="%d"\n'
                     '             data2="127" value="0.0" enabled="1"/>' % (CHANNEL - 1, CC_INPUT))
+    routings.append('    <routing type="cc_absolute" target="outputGain" midiChannel="%d" data1="%d"\n'
+                    '             data2="127" value="0.0" enabled="1"/>' % (CHANNEL - 1, CC_OUTPUT))
+    outputs = []
+    for rel in order:
+        db = preset_output_db(os.path.join(PRESET_ROOT, rel)) + TRIM_DB.get(rel, 0.0)
+        outputs.append(round(min(1.0, max(0.0, (db + 24.0) / 48.0)), 6))
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n\n<midi>\n  <routings>\n' + '\n'.join(routings) + '\n  </routings>\n</midi>\n'
 
     picks = {styles: [round(order.index(p) / (n - 1), 6) for p in lst] for styles, lst in BY_STYLE.items()}
@@ -105,8 +165,10 @@ def build():
                        'low': 0, 'high': 1, 'once': True, 'picks': picks},
         'amp input':  {'cc': CC_INPUT, 'follows': 'intensity', 'type': 'knob',
                        'low': round(low, 6), 'high': round(high, 6)},
+        'amp output': {'cc': CC_OUTPUT, 'follows': 'paired', 'type': 'knob', 'low': 0, 'high': 1,
+                       'paired_with': 'amp preset', 'by_position': outputs},
     }
-    table = [(k, values[k], rel) for k, rel in enumerate(order)]
+    table = [(k, values[k], rel, outputs[k] * 48.0 - 24.0) for k, rel in enumerate(order)]
     return xml, controls, table
 
 
@@ -146,9 +208,9 @@ if __name__ == '__main__':
     xml, controls, table = build()
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     open(a.out, 'w', encoding='utf-8', newline='\n').write(xml)
-    print('Archetype MIDI map:', a.out, '(%d routings)' % (len(table) + 1))
-    for k, v, rel in table:
-        print('  CC%d = %3d  %s' % (CC_PRESET, v, rel))
+    print('Archetype MIDI map:', a.out, '(%d routings)' % (len(table) + 2))
+    for k, v, rel, out_db in table:
+        print('  CC%d = %3d  output %+6.2f dB  %s' % (CC_PRESET, v, out_db, rel))
     if a.profile:
         add_to_profile(a.profile, controls)
         print('controls added to', a.profile)

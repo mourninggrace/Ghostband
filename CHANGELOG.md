@@ -20,6 +20,10 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
   JUCE hashCode64 of the preset file's full path (checked against two
   presets). Over all 31 songs: one preset each, at the top, the right style.
   Optional - no plugin is required.
+- **Per-preset level trim for the amp sim,** and the `paired` follow behind
+  it: a control with a value for each position of another select
+  (`paired_with`, `by_position`) - the preset's own output level plus a trim,
+  for whichever preset the song got. New check.
 - **Controls can be sent `once`** (`"once": true`): a single time at the top
   of the song instead of every section, ahead of everything else, and the
   part's other controls keep out of the first beat. For messages that do
