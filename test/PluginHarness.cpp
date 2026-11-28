@@ -7534,7 +7534,16 @@ int main (int argc, char** argv)
                "a song loaded from outside a bundle is not a factory preset",
                proc.getPlanFile().getFullPathName());
 
-        const juce::File mine = songs.getChildFile ("harness-song.json");
+        // In a folder of its own under the temp directory, NEVER in the real
+        // songs folder: this used to write there and then delete its "backups"
+        // folder recursively - which is where Save keeps the previous version
+        // of every song saved over. The 2026-11-28 audit found it; the harness
+        // runs on every release.
+        const juce::File scratch = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                       .getChildFile ("ghostband-harness-songs");
+        scratch.deleteRecursively();
+        scratch.createDirectory();
+        const juce::File mine = scratch.getChildFile ("harness-song.json");
         mine.deleteFile();
         juce::String err;
         check (proc.savePlan (mine, err), "a song saves into your songs folder", err);
@@ -7545,8 +7554,7 @@ int main (int argc, char** argv)
                "a song in your own folder is never treated as a factory preset",
                "this is what would make Save stop working");
 
-        mine.deleteFile();
-        juce::File (mine.getParentDirectory().getChildFile ("backups")).deleteRecursively();
+        scratch.deleteRecursively();
         proc.loadPlan (juce::File (planPath));
     }
 
