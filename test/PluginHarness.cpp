@@ -7927,6 +7927,34 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // TWO GHOSTBANDS IN ONE RACKSPACE DO NOT ERASE EACH OTHER'S TAUGHT
+            // MAPPINGS (audit B-11, 2026-11-28): each read the store once, at
+            // creation, and a save wrote that whole stale copy back. B, created
+            // before A saved, wiped A's instruments the moment it saved.
+            {
+                const juce::File store = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                             .getChildFile ("ghostband-harness-b11").getChildFile ("learned.json");
+                store.getParentDirectory().deleteRecursively();
+                store.getParentDirectory().createDirectory();
+                GhostbandProcessor::setLearnedControlsFileForTesting (store);
+                {
+                    GhostbandProcessor a, b;                 // both read the (empty) store now
+                    a.loadPlan (juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json"));
+                    b.loadPlan (juce::File ("C:/Projects/Ghostband/test/fixtures/iron2-demo-band.json"));
+                    const int aKnobs = a.getControlCount (2);   // keep them used, so nothing is optimised away
+                    (void) aKnobs;
+                }
+                const juce::String text = store.loadFileAsString();
+                const bool hasA = text.contains ("power_riffer");        // only A's song names it
+                const bool hasB = text.contains ("vg_iron2_instrument"); // only B's song names it
+                GhostbandProcessor::setLearnedControlsFileForTesting (testStore);
+                store.getParentDirectory().deleteRecursively();
+                check (hasA && hasB,
+                       "a second Ghostband saving its mappings does not erase what the first one taught",
+                       juce::String (hasA ? "first one's instruments kept" : "FIRST ONE'S INSTRUMENTS ERASED") + ", "
+                           + (hasB ? "second one's kept" : "second one's missing"));
+            }
+
             // SAVING MAPPINGS INTO A PROFILE WITH AWKWARD COMMENTS (audit B-13,
             // 2026-11-28): the scanner that finds where a controls block ends
             // knew nothing of comments, so a quote in "// a 12" cab" flipped its

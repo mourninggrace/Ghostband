@@ -1744,12 +1744,14 @@ std::string GhostbandProcessor::instrumentKeyFor (const std::string& instrument,
     return instrument.empty() ? id : instrument;
 }
 
-void GhostbandProcessor::loadLearnedControls()
+// Reads the store from disk into the two maps given (cleared first).
+static void readLearnedFile (const juce::File& f,
+                             std::map<std::string, gb::ControlSet>& controlsOut,
+                             std::map<std::string, int>& channelsOut)
 {
-    learnedControls.clear();
-    learnedChannels.clear();
+    controlsOut.clear();
+    channelsOut.clear();
 
-    const juce::File f = learnedControlsFile();
     if (! f.existsAsFile())
         return;
 
@@ -1758,13 +1760,13 @@ void GhostbandProcessor::loadLearnedControls()
     if (obj == nullptr)
         return;
 
-    const auto readControls = [this] (const juce::DynamicObject& from)
+    const auto readControls = [&controlsOut] (const juce::DynamicObject& from)
     {
         for (const auto& entry : from.getProperties())
         {
             gb::ControlSet set;
             if (gb::parseControlsJson (entry.value.toString().toStdString(), set))
-                learnedControls[entry.name.toString().toStdString()] = set;
+                controlsOut[entry.name.toString().toStdString()] = set;
         }
     };
 
@@ -1777,7 +1779,7 @@ void GhostbandProcessor::loadLearnedControls()
 
         if (auto* ch = obj->getProperty ("channels").getDynamicObject())
             for (const auto& entry : ch->getProperties())
-                learnedChannels[entry.name.toString().toStdString()]
+                channelsOut[entry.name.toString().toStdString()]
                     = juce::jlimit (1, 16, static_cast<int> (entry.value));
     }
     else
@@ -1786,11 +1788,54 @@ void GhostbandProcessor::loadLearnedControls()
     }
 }
 
+void GhostbandProcessor::loadLearnedControls()
+{
+    readLearnedFile (learnedControlsFile(), learnedControls, learnedChannels);
+
+    learnedControlsSynced.clear();
+    for (const auto& entry : learnedControls)
+        learnedControlsSynced[entry.first] = entry.second.toJson();
+    learnedChannelsSynced = learnedChannels;
+}
+
 void GhostbandProcessor::saveLearnedControls() const
 {
     GB_WORK ("save mappings");
     const juce::File f = learnedControlsFile();
     f.getParentDirectory().createDirectory();
+
+    // MERGE, never overwrite (audit B-11, 2026-11-28). Each Ghostband reads this
+    // file once, when it is created, and two in one rackspace is normal - so the
+    // old save, which wrote this instance's whole copy, erased whatever the other
+    // taught in the meantime. Now: read what is on disk NOW, lay over it only the
+    // entries this instance has changed since it last synced, write that, and
+    // take the result back as this instance's own view.
+    {
+        std::map<std::string, gb::ControlSet> onDisk;
+        std::map<std::string, int> channelsOnDisk;
+        readLearnedFile (f, onDisk, channelsOnDisk);
+
+        for (const auto& entry : learnedControls)
+        {
+            const std::string now = entry.second.toJson();
+            const auto was = learnedControlsSynced.find (entry.first);
+            if (was == learnedControlsSynced.end() || was->second != now)
+                onDisk[entry.first] = entry.second;      // this instance changed it
+        }
+        for (const auto& entry : learnedChannels)
+        {
+            const auto was = learnedChannelsSynced.find (entry.first);
+            if (was == learnedChannelsSynced.end() || was->second != entry.second)
+                channelsOnDisk[entry.first] = entry.second;
+        }
+
+        learnedControls = onDisk;
+        learnedChannels = channelsOnDisk;
+        learnedControlsSynced.clear();
+        for (const auto& entry : learnedControls)
+            learnedControlsSynced[entry.first] = entry.second.toJson();
+        learnedChannelsSynced = learnedChannels;
+    }
 
     auto* controls = new juce::DynamicObject();
     for (const auto& entry : learnedControls)

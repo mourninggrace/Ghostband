@@ -1176,7 +1176,13 @@ private:
     // So they live here, keyed by a profile's `instrument` (falling back to its
     // `id`), and are written to one file outside the project so they survive
     // every song, every profile and every gig.
-    std::map<std::string, gb::ControlSet> learnedControls;
+    // mutable: saveLearnedControls merges the other instances' changes back in.
+    mutable std::map<std::string, gb::ControlSet> learnedControls;
+    // What the file last said to THIS instance (as written text): a save sends
+    // only what differs from it, so one instance never writes back a stale copy
+    // of what another taught (audit B-11, 2026-11-28).
+    mutable std::map<std::string, std::string> learnedControlsSynced;
+    mutable std::map<std::string, int>         learnedChannelsSynced;
 
     // Each instrument's controls EXACTLY AS ITS PROFILE FILE DECLARED THEM,
     // captured before the learned store is merged over the top. Keyed by
@@ -1205,7 +1211,7 @@ private:
     // notes AND its articulation keyswitches to IRON 2 on channel 2 - which
     // played the parts that happened to fall in IRON 2's range and silently
     // dropped the rest.
-    std::map<std::string, int> learnedChannels;
+    mutable std::map<std::string, int> learnedChannels;
 
     static std::string instrumentKeyFor (const std::string& instrument,
                                          const std::string& id);
