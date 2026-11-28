@@ -1,4 +1,5 @@
 #include "ghostband/SongPlan.h"
+#include <algorithm>
 #include "ghostband/Json.h"
 #include "ghostband/Music.h"
 
@@ -88,6 +89,10 @@ static void loadSection (const Json& j, SectionPlan& s, int index)
     s.pianoPhrase  = toLower (j.stringOr ("piano",  "auto"));
     s.lead         = toLower (j.stringOr ("lead",   "auto"));
     s.guitarInstrument = toLower (j.stringOr ("guitar_instrument", "auto"));
+    // A section's own reroll count (ctrl-click). It shapes the section's seed, so
+    // leaving it out of the file meant Save, Takes and undo all brought a
+    // rerolled section back as it was before (audit B-2, 2026-11-28).
+    s.reroll = static_cast<unsigned> (std::clamp (j.intOr ("reroll", 0), 0, 1000000));
 
     s.vary        = j.boolOr  ("vary", true);
 
@@ -376,6 +381,7 @@ std::string SongPlan::toJson() const
         if (s.pianoPhrase != "auto")   j += ", \"piano\": "         + jsonString (s.pianoPhrase);
         if (s.lead != "auto")          j += ", \"lead\": "          + jsonString (s.lead);
         if (s.guitarInstrument != "auto") j += ", \"guitar_instrument\": " + jsonString (s.guitarInstrument);
+        if (s.reroll != 0)             j += ", \"reroll\": " + std::to_string (s.reroll);
         if (! s.vary)                  j += ",\n      \"vary\": false";
 
         j += "\n    }";

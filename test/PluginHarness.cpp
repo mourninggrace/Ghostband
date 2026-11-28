@@ -7927,6 +7927,39 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A SECTION'S REROLL IS SAVED WITH THE SONG (audit B-2, 2026-11-28): it
+            // shapes the section's seed, and was missing from the file, so Save,
+            // Takes and undo all brought a rerolled section back as it was before.
+            {
+                gb::SongPlan p;
+                std::string pe;
+                gb::SongPlan::load ("C:/Projects/Ghostband/plans/preset-thrash.json", p, pe);
+                const gb::RenderResult plain = gb::renderPerformance (p, kit, bass, &gtr, &piano, &gtr2);
+                p.sections[1].reroll = 3;
+                p.sections[2].reroll = 11;
+                const gb::RenderResult rolled = gb::renderPerformance (p, kit, bass, &gtr, &piano, &gtr2);
+                const juce::File f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-reroll-test.json");
+                f.replaceWithText (juce::String (p.toJson()));
+                gb::SongPlan back;
+                const bool loaded = gb::SongPlan::load (f.getFullPathName().toStdString(), back, pe);
+                f.deleteFile();
+                const gb::RenderResult again = gb::renderPerformance (back, kit, bass, &gtr, &piano, &gtr2);
+                const auto fingerprint = [] (const gb::RenderResult& r)
+                {
+                    long long h = 0;
+                    for (const gb::DrumIntent& d : r.performance.drums) h = h * 31 + d.tick * 7 + static_cast<int> (d.voice) + static_cast<long long> (d.accent * 1000.0);
+                    for (const gb::BassIntent& b : r.performance.bass) h = h * 31 + b.tick * 5 + b.pitch;
+                    for (const gb::ChordIntent& c : r.performance.guitar.chords) h = h * 31 + c.tick * 3 + c.rootPc;
+                    return h;
+                };
+                check (loaded && back.sections[1].reroll == 3 && back.sections[2].reroll == 11 && back.sections[0].reroll == 0
+                           && fingerprint (rolled) != fingerprint (plain) && fingerprint (again) == fingerprint (rolled),
+                       "a section's reroll survives being saved and read back, and the song plays the same afterwards",
+                       "rerolls read back " + juce::String (loaded ? (int) back.sections[1].reroll : -1) + "/" + juce::String (loaded ? (int) back.sections[2].reroll : -1)
+                           + ", rerolled song " + (fingerprint (rolled) != fingerprint (plain) ? "differs from" : "SAME AS") + " the original, reloaded "
+                           + (fingerprint (again) == fingerprint (rolled) ? "identical" : "DIFFERENT"));
+            }
+
             // A SECTION CLICKED BEFORE PLAY STILL SENDS THE ONCE-PER-SONG CONTROLS
             // (audit B-9, 2026-11-28): the jump went straight past tick 0, so the
             // amp's preset was never sent and it kept the last song's. And a click
