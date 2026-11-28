@@ -4515,6 +4515,20 @@ void GhostbandProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         {
             const double sampleAtBoundary = (boundary - songStart) * samplesPerTick;
 
+            // A jump queued before the song's first tick has been played would
+            // leave tick 0 behind for good, and with it every control sent
+            // ONCE per song (the Archetype preset): the amp then kept the
+            // previous song's preset all the way through (audit B-9, 2026-11-28).
+            // Say the controllers at tick 0 first. Only controllers: a note at
+            // tick 0 is about to be cut by the jump anyway.
+            if (songStart < 1.0)
+                for (const TimedMessage& t : sequence)
+                {
+                    if (t.tick > 0) break;
+                    if (t.message.isController())
+                        midi.addEvent (t.message, 0);
+                }
+
             emitSpan (songStart, boundary, 0.0);
 
             // Cut every sounding note before moving, or anything ringing across

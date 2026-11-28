@@ -7927,6 +7927,66 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A SECTION CLICKED BEFORE PLAY STILL SENDS THE ONCE-PER-SONG CONTROLS
+            // (audit B-9, 2026-11-28): the jump went straight past tick 0, so the
+            // amp's preset was never sent and it kept the last song's. And a click
+            // DURING play must not send it again - that would reload the preset.
+            {
+                const juce::File dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ghostband-harness-b9");
+                dir.deleteRecursively();
+                dir.createDirectory();
+                juce::String prof = juce::File ("C:/Projects/Ghostband/profiles/power-riffer.json").loadFileAsString();
+                const juce::String marker = "\"controls\": {";
+                const int at = prof.indexOf (marker);
+                if (at >= 0)
+                    prof = prof.replaceSection (at, marker.length(), marker +
+                        " \"amp preset\": { \"cc\": 41, \"follows\": \"style\", \"type\": \"select\", \"positions\": 4, \"low\": 0, \"high\": 1,"
+                        " \"once\": true, \"picks\": { \"default\": [0.5] } },");
+                const juce::File profFile = dir.getChildFile ("pr.json");
+                profFile.replaceWithText (prof);
+                juce::String plan = juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json").loadFileAsString();
+                plan = plan.replace ("profiles/power-riffer.json", profFile.getFullPathName().replace ("\\", "/"));
+                const juce::File planFile = dir.getChildFile ("plan.json");
+                planFile.replaceWithText (plan);
+
+                const auto presetSends = [&] (bool clickFirst)
+                {
+                    GhostbandProcessor pj;
+                    pj.loadPlan (planFile);
+                    const double sr = 48000.0; const int bs = 512;
+                    pj.setRateAndBufferSizeDetails (sr, bs);
+                    pj.prepareToPlay (sr, bs);
+                    FakePlayHead ph; ph.playing = true; ph.bpm = pj.getPlanBpm(); pj.setPlayHead (&ph);
+                    juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer m;
+                    int sends = 0;
+                    const int gch = pj.channelGuitar.load();   // wherever the guitar is on this rig
+                    // Load a song, let the host idle STOPPED for a few blocks (the
+                    // first block after a load discards any queued jump), then click
+                    // a section, then press Play - the order a person does it in.
+                    ph.playing = false;
+                    for (int idle = 0; idle < 3; ++idle) { buf.clear(); m.clear(); pj.processBlock (buf, m); }
+                    if (clickFirst) pj.queueSection (2);
+                    ph.playing = true;
+                    for (int blk = 0; blk < 60; ++blk)
+                    {
+                        if (! clickFirst && blk == 20) pj.queueSection (2);   // a click while the band is playing
+                        ph.ppq = blk * (static_cast<double> (bs) / sr) * (ph.bpm / 60.0);
+                        buf.clear(); m.clear();
+                        pj.processBlock (buf, m);
+                        for (const juce::MidiMessageMetadata e : m)
+                            if (e.getMessage().isController() && e.getMessage().getChannel() == gch
+                                && e.getMessage().getControllerNumber() == 41) ++sends;
+                    }
+                    pj.setPlayHead (nullptr);
+                    return sends;
+                };
+                const int beforePlay = presetSends (true), duringPlay = presetSends (false);
+                check (at >= 0 && beforePlay == 1 && duringPlay == 1,
+                       "a section clicked before Play still sends the once-per-song preset, and a click during play does not resend it",
+                       "click first: " + juce::String (beforePlay) + " send(s); click during play: " + juce::String (duringPlay) + " send(s)");
+                dir.deleteRecursively();
+            }
+
             // A DEEPLY NESTED FILE IS REFUSED, NOT FOLLOWED OFF THE END OF THE
             // STACK (audit S-1, 2026-11-28: 5,000 "[" in a ~10 KB song crashed
             // the process - Gig Performer, when opened with Load plan). 128
