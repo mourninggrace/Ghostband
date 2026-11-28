@@ -7,6 +7,43 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
 
 ## [Unreleased]
 
+### Fixed - the 2026-11-28 audit
+A full bug and security audit, every finding verified and fixed one at a time (see
+`audit/2026-11-28-audit.md`); all 38 songs render identical to v2.6.0.
+- **A small song file could crash Gig Performer.** The JSON parser had no limit on
+  nesting, so about 5,000 `[` in a row overflowed the stack. Now refused past 128.
+- **The test suite deleted real song backups.** It wrote into and then cleared
+  `Documents\Ghostband\Songs\backups`, where Save keeps the previous version of
+  every song. It now works in its own temp folder.
+- **A song or saved gig could point Ghostband at a network path** - merely checking
+  that `\\host\share\x.json` exists makes Windows send the login hash there. Refused.
+- **"Remove key" left copies of the key** (the saved copies of an unreadable key);
+  they go with the key now, and when a new key is saved.
+- **A pasted key with a space or line break inside is refused** (the line break
+  would have added headers to the request), and the plain copy is wiped.
+- **Section rerolls are saved** with the song, takes, undo and gig.
+- **A section clicked before Play no longer skips the once-per-song controls**
+  (the Archetype preset was never sent for that song).
+- **A seek or loop on the host's clock releases the notes that were sounding.**
+- **Two Ghostbands no longer erase each other's taught mappings** - every save
+  merges with what is on disk.
+- **Guitar 1's second and third instruments join the channel-clash check**, and
+  MINDst Drums defaults to channel 15 (it shared 12 with Guitar Strum).
+- **Calibrate Save finds the drum file the kit was loaded from**, so it works for your
+  own songs and no longer throws away the bass, guitar and piano changes.
+- **Saving mappings into a profile whose comments hold quotes or braces** cut in the
+  wrong place and could leave the profile unloadable; the scanner skips comments now.
+- **`make_archetype_map.py` can no longer corrupt a profile** - it edits comment-aware,
+  checks the result parses, keeps a `.bak`, and replaces the file in one step.
+- **A song's total length is capped at 4096 bars** (128 sections of 256 bars was a
+  2.5 GB render on the host's thread).
+- **The launcher leaves a windowless Gig Performer alone while it is still working**
+  and starts no second copy on top; before, a live session with a hidden window
+  could be killed with unsaved edits.
+- Smaller: a replayed keyswitch's note-off stays inside the block; the tempo write
+  can no longer land on a freed plugin; Build.bat's fallback paths; the garbled arrow
+  in the calibration message; the licence text now ships in the release.
+
 ### Added
 - **Ghostband runs an Archetype amp sim for the whole song** (the owner,
   2026-11-28: "it is imperative that ghostband take control of all settings

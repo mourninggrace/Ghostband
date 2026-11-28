@@ -45,6 +45,8 @@ All on branch `fills-v3-wip`, installed in the owner's GP5, NOT on main or relea
 - [x] **Amp sim after Power Riffer (DI)** (2026-11-21, owner: quality up "by a large margin"): Archetype Misha Mansoor X on ch 13 via its own constrainer; Gain learned and following `intensity`. Documented in the manual.
 - [ ] **Later, only if the owner wants it:** more Archetype controls per section - Precision Drive on for palm-muted sections, the Lead amp for solos (needs a switch/select learn; preset or amp switching by MIDI is NOT confirmed in its manual, pp 40-42).
 - [ ] **Listen to more songs** with the two guitars (+ amp sim) and report wrong sections.
+- [ ] **Audit leftovers** (audit/2026-11-28-audit.md): B-3 (reopening a gig discards the saved seed and dials - owner decides which wins), B-5 (a missed try-lock skips a block - measure how often first), B-7 (the quiet and pattern guitars cannot be taught, tested, given a channel or calibrated), S-4, B-17.
+- [ ] **A song naming an instrument that is not in the rig plays silent with no warning** (Cowboy Hell Drive, 2026-11-28 - it named Iron 2). Warn, or offer to use the current instruments.
 - [x] **Big moment on a bridge or final verse?** Left to me (2026-10-10): declined - the approved songs keep their peaks on loud choruses and solos.
 
 ## Next, in order (owner's requests) - updated session 30
