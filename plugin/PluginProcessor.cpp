@@ -547,6 +547,8 @@ juce::File GhostbandProcessor::plannerKeyFile()
     return changeLogFile().getSiblingFile ("planner-key.bin");
 }
 
+static void deleteUnreadableKeyCopies();   // below, with clearPlannerKey
+
 bool GhostbandProcessor::setPlannerKey (const juce::String& key)
 {
     const std::string plain = key.trim().toStdString();
@@ -565,13 +567,27 @@ bool GhostbandProcessor::setPlannerKey (const juce::String& key)
 
     // That a key was set, never what it was.
     ++plannerKeyGeneration;
+    deleteUnreadableKeyCopies();
     logChange ("planner key saved");
     return true;
+}
+
+// The copies readPlannerKey keeps of a key file Windows refused (diagnostic
+// evidence). They are encrypted copies of the REAL key, and the ones kept
+// during the 2026-09 entropy bug decrypt fine today - so "Remove key" that left
+// them behind removed nothing (audit S-3, 2026-11-28). Gone with the key, and
+// gone when a new key replaces it: the evidence is about a key that no longer exists.
+static void deleteUnreadableKeyCopies()
+{
+    const juce::File dir = GhostbandProcessor::plannerKeyFile().getParentDirectory();
+    for (const juce::File& k : dir.findChildFiles (juce::File::findFiles, false, "planner-key-unreadable-*.bin"))
+        k.deleteFile();
 }
 
 void GhostbandProcessor::clearPlannerKey()
 {
     ++plannerKeyGeneration;
+    deleteUnreadableKeyCopies();
     if (plannerKeyFile().deleteFile())
         logChange ("planner key removed");
 }

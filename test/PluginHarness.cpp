@@ -7927,6 +7927,32 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // REMOVING THE KEY REMOVES ITS COPIES TOO (audit S-3, 2026-11-28): the
+            // planner-key-unreadable-*.bin files kept as evidence are encrypted
+            // copies of the real key and decrypt fine, so "Remove key" that left
+            // them behind removed nothing. Also gone when a new key is saved.
+            {
+                GhostbandProcessor pk;
+                const juce::File dir = GhostbandProcessor::plannerKeyFile().getParentDirectory();
+                dir.createDirectory();
+                const juce::File c1 = dir.getChildFile ("planner-key-unreadable-20260926-000001.bin");
+                const juce::File c2 = dir.getChildFile ("planner-key-unreadable-20260926-000002.bin");
+                const juce::File other = dir.getChildFile ("planner-settings-keep.json");
+                for (const juce::File& f : { c1, c2 }) f.replaceWithText ("not a real key");
+                other.replaceWithText ("{}");
+                pk.setPlannerKey ("sk-ant-test-key-for-the-harness");
+                const bool goneOnSave = ! c1.existsAsFile() && ! c2.existsAsFile();
+                c1.replaceWithText ("not a real key");
+                pk.clearPlannerKey();
+                const bool goneOnClear = ! c1.existsAsFile() && ! pk.hasPlannerKey();
+                const bool leftAlone = other.existsAsFile();
+                other.deleteFile();
+                check (goneOnSave && goneOnClear && leftAlone,
+                       "saving a new key or removing the key also deletes the kept copies of unreadable keys",
+                       juce::String (goneOnSave ? "gone on save" : "KEPT on save") + ", " + (goneOnClear ? "gone on remove" : "KEPT on remove")
+                           + ", " + (leftAlone ? "other files untouched" : "OTHER FILE DELETED"));
+            }
+
             // A SECTION'S REROLL IS SAVED WITH THE SONG (audit B-2, 2026-11-28): it
             // shapes the section's seed, and was missing from the file, so Save,
             // Takes and undo all brought a rerolled section back as it was before.
