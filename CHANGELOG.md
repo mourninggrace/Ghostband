@@ -25,6 +25,11 @@ A full bug and security audit, every finding verified and fixed one at a time (s
 - **A section clicked before Play no longer skips the once-per-song controls**
   (the Archetype preset was never sent for that song).
 - **A seek or loop on the host's clock releases the notes that were sounding.**
+- **A reopened gig plays the seed and dials it saved** (the owner: "the gig should
+  win"). The song file's own values used to replace them, so roll the dice, save
+  the gig, reopen it, and the band played something else; with the built-in song
+  nothing even regenerated, so the knobs showed one thing and the audio played
+  another. An older gig that holds none of them lets the file's stand.
 - **Two Ghostbands no longer erase each other's taught mappings** - every save
   merges with what is on disk.
 - **Guitar 1's second and third instruments join the channel-clash check**, and

@@ -7927,6 +7927,52 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // THE GIG WINS (audit B-3, 2026-11-28; the owner's call): reopening a
+            // gig plays the seed and dials the gig saved, not the song file's own,
+            // and what is heard is what the knobs say. A gig saved by an older build
+            // that holds none of these lets the file's stand.
+            {
+                const juce::File songFile ("C:/Projects/Ghostband/plans/preset-thrash.json");
+                GhostbandProcessor a;
+                a.loadPlan (songFile);
+                const int fileSeed = a.seed.load();
+                const float fileComplexity = a.complexity.load();
+                a.seed.store (fileSeed + 4242);
+                a.complexity.store (0.93f);
+                a.humanize.store (0.11f);
+                a.fills.store (0.27f);
+                a.intuition.store (0.81f);
+                a.regenerate();
+                juce::MemoryBlock saved;
+                a.getStateInformation (saved);
+
+                GhostbandProcessor b;
+                b.setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
+                const bool dialsBack = b.seed.load() == fileSeed + 4242 && std::abs (b.complexity.load() - 0.93f) < 1e-4f
+                                    && std::abs (b.humanize.load() - 0.11f) < 1e-4f && std::abs (b.fills.load() - 0.27f) < 1e-4f
+                                    && std::abs (b.intuition.load() - 0.81f) < 1e-4f;
+                // and the band PLAYS them: the same notes on every channel as the session that saved it
+                int differing = 0;
+                for (int ch = 1; ch <= 16; ++ch)
+                    if (a.notesOnChannelForTesting (ch) != b.notesOnChannelForTesting (ch)) ++differing;
+
+                // a gig from before these were saved: the file's own values stand
+                std::unique_ptr<juce::XmlElement> xml (juce::AudioProcessor::getXmlFromBinary (saved.getData(), static_cast<int> (saved.getSize())));
+                if (xml != nullptr)
+                    for (const char* k : { "seed", "complexity", "humanize", "fills", "intuition" }) xml->removeAttribute (k);
+                juce::MemoryBlock old;
+                if (xml != nullptr) juce::AudioProcessor::copyXmlToBinary (*xml, old);
+                GhostbandProcessor c;
+                c.setStateInformation (old.getData(), static_cast<int> (old.getSize()));
+                const bool fileStands = c.seed.load() == fileSeed && std::abs (c.complexity.load() - fileComplexity) < 1e-4f;
+
+                check (dialsBack && differing == 0 && xml != nullptr && fileStands,
+                       "a reopened gig plays the seed and dials it saved, and an older gig without them keeps the song file's",
+                       juce::String (dialsBack ? "dials restored" : "DIALS NOT RESTORED") + ", " + juce::String (differing)
+                           + " channels play differently from the saved session, "
+                           + (fileStands ? "older gig keeps the file's values" : "OLDER GIG LOST THE FILE'S VALUES"));
+            }
+
             // A SEEK OR LOOP ON THE HOST'S CLOCK RELEASES WHAT IS SOUNDING (audit
             // B-4, 2026-11-28): with the plan's tempo switched off, the host's
             // position drives the song, and a jump skipped the stretch holding the

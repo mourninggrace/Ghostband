@@ -5095,8 +5095,8 @@ void GhostbandProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (xml == nullptr || ! xml->hasTagName ("GhostbandState"))
         return;
 
-    complexity.store (xml->getDoubleAttribute ("complexity", 0.5));
-    humanize.store   (xml->getDoubleAttribute ("humanize", 0.5));
+    complexity.store (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("complexity", 0.5)));
+    humanize.store   (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("humanize", 0.5)));
     fills.store      (juce::jlimit (0.0, 1.0,
                           xml->getDoubleAttribute ("fills", 0.62)));
     intuition.store  (juce::jlimit (0.0, 1.0,
@@ -5156,8 +5156,28 @@ void GhostbandProcessor::setStateInformation (const void* data, int sizeInBytes)
     const juce::File file (gb::isNetworkPath (planPathInState.toStdString()) ? juce::String() : planPathInState);
     if (file != juce::File() && file.existsAsFile())
         loadPlan (file);
-    else
-        stateChanged.sendChangeMessage();
+
+    // THE GIG WINS (audit B-3, 2026-11-28; the owner: "the gig should win").
+    // loadPlan takes the song file's own seed and dials, which threw away the
+    // ones the gig had saved: roll the dice, turn the dials, save the gig, and
+    // the next day the band played the file's. With no file (the built-in song)
+    // nothing was regenerated at all, so the knobs showed one thing and the
+    // audio played another. What the gig saved is put back, only for what the gig
+    // actually holds (an older gig without a value lets the file's stand), and the
+    // song is regenerated so what is heard is what the knobs say.
+    {
+        bool changed = false;
+        const auto has = [&xml] (const char* k) { return xml->hasAttribute (k); };
+        if (has ("complexity")) { complexity.store (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("complexity", 0.5))); changed = true; }
+        if (has ("humanize"))   { humanize.store   (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("humanize", 0.5)));   changed = true; }
+        if (has ("fills"))      { fills.store      (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("fills", 0.62)));      changed = true; }
+        if (has ("intuition"))  { intuition.store  (juce::jlimit (0.0, 1.0, xml->getDoubleAttribute ("intuition", 0.5)));  changed = true; }
+        if (has ("seed"))       { seed.store       (std::max (1, xml->getIntAttribute ("seed", 1)));                        changed = true; }
+        if (changed)
+            regenerate();
+        else
+            stateChanged.sendChangeMessage();
+    }
 }
 
 juce::AudioProcessorEditor* GhostbandProcessor::createEditor()
