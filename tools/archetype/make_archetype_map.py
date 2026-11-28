@@ -21,7 +21,8 @@ What it makes:
 
 Why presets and not one control per knob: Archetype has about 150 settings and
 caps how many MIDI mappings it takes. One preset sets all of them, and its 423
-factory presets carry Neural DSP's own style tags - chosen from below.
+factory presets carry Neural DSP's own style tags - the ones that suit a rhythm
+guitar (about 85) are the candidates, by the song's style (see POOLS).
 
 How a preset is named in a routing (verified on the owner's gig, 2026-11-28):
 the target is JUCE String::hashCode64() of the preset file's FULL PATH.
@@ -41,23 +42,110 @@ CC_INPUT = 42
 CC_OUTPUT = 43
 INPUT_DB = 4.0        # the input knob's swing either side of 0 dB
 
-# Ghostband style -> presets (relative to PRESET_ROOT), first-choice first.
-# Rhythm sounds only: nothing built around delay, pitch or special FX.
-BY_STYLE = {
-    'metal':        [r'Misha Mansoor\Solid Rhythm.xml', r'Misha Mansoor\Aggressive 2x12.xml',
-                     r'Artists\Richard Henshall\Heavy Rhythm.xml'],
-    'thrash':       [r'Artists\Dante Swan\ONSLAUGHT Rhythm.xml', r'Artists\Cameron Losch\Tight Chunk Rhythm.xml'],
-    'groove_metal': [r'Artists\Clayton King\Low Tuned Rhythm.xml', r'Artists\Paul Ortiz\Pure Filth.xml'],
-    'prog_metal':   [r'Misha Mansoor\Balanced Breakfast.xml', r'Artists\Dustie Waring\Leviathan.xml'],
-    'doom,sludge':  [r'Artists\Dustie Waring\Seattle Sludge.xml', r'Neural DSP\Double Drop D.xml'],
-    'hard_rock':    [r'Artists\Cameron Losch\Crunchy Rhythm.xml', r'Neural DSP\Angkor Watt.xml'],
-    'alt_rock':     [r'Artists\Dustie Waring\Facelift.xml', r'Artists\Adam Bentley\Slinky Cruncher.xml'],
-    'emo':          [r'Artists\Charlie Robbins\Percussive Rhythm.xml', r'Artists\Josh Baines\Bite.xml'],
-    'punk':         [r'Artists\John Arnold\Tape Crunch Supreme.xml', r'Artists\Adam Bentley\Slinky Cruncher.xml'],
-    'blues':        [r'Artists\Francois Barrillon\Vintage Rock Tone.xml', r'Artists\David Ball\Hosh Jomme.xml'],
-    'ballad':       [r'Artists\Francois Barrillon\Vintage Rock Tone.xml', r'Artists\John Arnold\Tape Crunch Supreme.xml'],
-    'default':      [r'Misha Mansoor\Solid Rhythm.xml'],
-}
+# WHICH PRESETS (2026-11-28, the owner: "ghostband picks roughly the same
+# presets ... rather than all 4 hundred and some"). The first version used 20
+# by hand. Now every preset that suits a rhythm guitar is a candidate, chosen
+# from Neural DSP's own tags; each song's seed picks one from its style's pool,
+# so songs differ and a reroll changes it. Of the 423 presets only about 85
+# qualify - leads, cleans, ambient and pitched sounds, and any with a delay,
+# reverb or modulation (it smears palm-muted chugs) are left out, except for
+# blues and ballads. CC 41 carries up to 128 choices.
+NOT_RHYTHM = {'Lead', 'Special FX', 'Atmospheric', 'Pitched', 'Electronic', 'Acoustic', 'DI',
+              'Jazz', 'Country', 'Reggae', 'Funk & Soul'}
+
+# Presets the owner has heard and ruled out, relative to PRESET_ROOT.
+EXCLUDE = set()
+
+# Ghostband style(s) -> a rule over a preset's tags / amp / effects.
+POOLS = [
+    ('metal,groove_metal,prog_metal,doom,sludge',
+        lambda r: r['tags'] & {'Metal'} and r['tags'] & {'Rhythm', 'High-Gain'} and r['amp'] in ('1', '2')),
+    ('thrash',
+        lambda r: r['tags'] & {'Metal'} and r['tags'] & {'Tight'} and r['tags'] & {'Rhythm', 'High-Gain'} and r['amp'] in ('1', '2')),
+    ('hard_rock',
+        lambda r: r['tags'] & {'Rock & Hard Rock'} and r['tags'] & {'Crunch', 'Overdriven', 'Rhythm', 'Edge Of Breakup'}),
+    ('alt_rock,emo,punk',
+        lambda r: r['tags'] & {'Alternative'} and r['tags'] & {'Rhythm', 'Crunch', 'Overdriven'}),
+    ('blues,ballad',
+        lambda r: r['tags'] & {'Blues', 'Vintage', 'Edge Of Breakup', 'Crunch', 'Overdriven'} and not r['tags'] & {'High-Gain'}),
+]
+AMBIENT_OK = {'blues,ballad'}      # these pools may keep a delay / reverb / modulation
+DEFAULT_POOL = 'hard_rock'         # a style with no pool of its own
+
+
+def read_preset(path):
+    """tags, selectedAmp and which effects are on, from a preset file (JUCE ValueTree in binary)."""
+    b = open(path, 'rb').read()
+
+    def cint(i):
+        n = b[i]; i += 1
+        neg = n & 0x80; n &= 0x7F
+        v = int.from_bytes(b[i:i + n], 'little') if n else 0
+        return (-v if neg else v), i + n
+
+    def text(i):
+        j = b.index(0, i)
+        return b[i:j].decode('utf-8', 'replace'), j + 1
+
+    props, taglist = {}, []
+
+    def tree(i, under_tags=False):
+        name, i = text(i)
+        n, i = cint(i)
+        local = {}
+        for _ in range(n):
+            k, i = text(i)
+            size, i = cint(i)
+            data = b[i:i + size] if size > 0 else b''
+            i += max(size, 0)
+            if data and data[0] == 5:
+                local[k] = data[1:].rstrip(b'\0').decode('utf-8', 'replace')
+        if name == 'tag' and 'value' in local:
+            taglist.append(local['value'])
+        for k, v in local.items():
+            props.setdefault(k, v)
+        kids, i = cint(i)
+        for _ in range(kids):
+            i = tree(i)
+        return i
+
+    tree(0)
+    on = lambda k: props.get(k) == 'true'
+    return {'tags': set(taglist), 'amp': props.get('selectedAmp', '0'),
+            'bad_fx': on('glitchActive') or on('laserActive') or on('octaverActive') or on('preDelayActive'),
+            'ambient': on('delayActive') or on('reverbActive') or on('modulationActive')}
+
+
+def build_pools():
+    """{style-key: [preset relative paths]} from the presets on disk, sorted, so the file is stable."""
+    cache = {}
+    for dp, dn, fn in os.walk(PRESET_ROOT):
+        for f in sorted(fn):
+            if not f.endswith('.xml'):
+                continue
+            full = os.path.join(dp, f)
+            rel = os.path.relpath(full, PRESET_ROOT)
+            if rel in EXCLUDE:
+                continue
+            try:
+                cache[rel] = read_preset(full)
+            except Exception:
+                continue
+    pools = {}
+    for key, rule in POOLS:
+        chosen = []
+        for rel in sorted(cache):
+            r = cache[rel]
+            if not r['tags'] or r['tags'] & NOT_RHYTHM or r['bad_fx']:
+                continue
+            if r['ambient'] and key not in AMBIENT_OK:
+                continue
+            if rule(r):
+                chosen.append(rel)
+        pools[key] = chosen
+    default = next(v for k, v in pools.items() if DEFAULT_POOL in k.split(','))
+    pools['default'] = default
+    return pools
 
 
 # Per-preset level trim in dB, added to the preset's own output level. 0 = the
@@ -117,9 +205,9 @@ def hash64(s):
     return r - (1 << 64) if r >= 1 << 63 else r
 
 
-def presets_in_order():
+def presets_in_order(pools):
     seen = []
-    for lst in BY_STYLE.values():
+    for lst in pools.values():
         for p in lst:
             if p not in seen:
                 seen.append(p)
@@ -132,8 +220,14 @@ def cc_value(k, n):
 
 
 def build():
-    order = presets_in_order()
+    BY_STYLE = build_pools()
+    for k, v in BY_STYLE.items():
+        if not v:
+            sys.exit('no presets qualified for ' + k)
+    order = presets_in_order(BY_STYLE)
     n = len(order)
+    if n > 128:
+        sys.exit('%d presets - one CC carries at most 128' % n)
     missing = [p for p in order if not os.path.isfile(os.path.join(PRESET_ROOT, p))]
     if missing:
         sys.exit('missing presets:\n  ' + '\n  '.join(missing))

@@ -117,8 +117,10 @@ Misha Mansoor X, and `tools/archetype/make_archetype_map.py` sets it up:
 
 - **Per song, a whole preset.** A control `amp preset` follows the song's
   style and loads one of Archetype's factory presets chosen for it - a tight,
-  dry rhythm sound for thrash, a crunchier one for hard rock, and so on (20
-  presets across the styles). One preset sets all of Archetype's ~150
+  dry rhythm sound for thrash, a crunchier one for hard rock, and so on. Every
+  preset that suits a rhythm guitar is a candidate (85 of the 423: leads,
+  cleans, ambient and pitched sounds are left out), and each song's seed picks
+  one from its style's pool, so songs differ and a reroll changes it. One preset sets all of Archetype's ~150
   settings. It is sent **once**, at the top of the song - a preset load is
   heavy, so it never reloads mid-song.
 - **Per preset, a level trim.** `amp output` sets the chosen preset's own
