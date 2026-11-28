@@ -7927,6 +7927,55 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // SAVING MAPPINGS INTO A PROFILE WITH AWKWARD COMMENTS (audit B-13,
+            // 2026-11-28): the scanner that finds where a controls block ends
+            // knew nothing of comments, so a quote in "// a 12" cab" flipped its
+            // idea of what was inside a string and a brace in a comment was
+            // counted - the splice then cut at the wrong place, in files whose
+            // comments are the measurements. Everything outside the block must
+            // come through byte for byte, and the file must still load.
+            {
+                const juce::String text = R"({
+  "channel": 3,
+  "controls": {
+    // a 12" cab, and a } brace, and a { another
+    "tone": { "cc": 22, "follows": "lead", "type": "knob", "low": 0, "high": 1 },
+    /* block comment with a " and a } and a { in it */
+    "drive": { "cc": 23, "follows": "intensity", "type": "knob", "low": 0, "high": 1 }
+  },
+  "velocity_min": 70,
+  "velocity_max": 120
+})";
+                const juce::File f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gb-awkward-comments.json");
+                f.replaceWithText (text);
+                gb::PhraseProfile pp;
+                std::string pe;
+                const bool loadedFirst = gb::PhraseProfile::load (f.getFullPathName().toStdString(), pp, pe);
+                for (gb::ControlDef& d : pp.controls.editable()) if (d.name == "tone") d.follows = "peaks";
+                std::string se;
+                const bool saved = gb::saveControlsInto (f.getFullPathName().toStdString(), pp.controls, se);
+                gb::PhraseProfile again;
+                const bool loadedAgain = gb::PhraseProfile::load (f.getFullPathName().toStdString(), again, pe);
+                const juce::String after = f.loadFileAsString();
+                const juce::String tail = "  },\n  \"velocity_min\": 70,\n  \"velocity_max\": 120\n}";
+                bool toneChanged = false, driveKept = false;
+                for (const gb::ControlDef& d : again.controls.all())
+                {
+                    if (d.name == "tone") toneChanged = d.follows == "peaks";
+                    if (d.name == "drive") driveKept = d.cc == 23;
+                }
+                std::string block;
+                const bool extracted = gb::extractProfileBlock (f.getFullPathName().toStdString(), "controls", block);
+                f.deleteFile();
+                f.withFileExtension ("json.bak").deleteFile();
+                check (loadedFirst && saved && loadedAgain && toneChanged && driveKept && extracted
+                           && after.replace ("\r\n", "\n").endsWith (tail) && again.velocityMax == 120,
+                       "saving mappings into a profile whose comments hold quotes and braces cuts in the right place",
+                       juce::String (saved ? "saved" : se) + ", " + (loadedAgain ? "reloads" : "DOES NOT RELOAD") + ", "
+                           + (after.replace ("\r\n", "\n").endsWith (tail) ? "everything after the block intact" : "TAIL DAMAGED")
+                           + ", " + (toneChanged && driveKept ? "both controls right" : "CONTROLS WRONG"));
+            }
+
             // A SONG CANNOT SEND GHOSTBAND TO ANOTHER MACHINE (audit S-2,
             // 2026-11-28): even asking whether a network file exists makes
             // Windows connect there and hand over the user's login hash. Network

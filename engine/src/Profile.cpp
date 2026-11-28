@@ -981,6 +981,13 @@ static bool findNamedBlock (const std::string& text, const std::string& key,
             continue;
         }
 
+        if (text[i] == '/' && text[i + 1] == '*')
+        {
+            const size_t end = text.find ("*/", i + 2);
+            i = (end == std::string::npos) ? text.size() : end + 1;
+            continue;
+        }
+
         if (text[i] != '"')
             continue;
 
@@ -1048,6 +1055,21 @@ static bool findNamedBlock (const std::string& text, const std::string& key,
             {
                 if (ch == '\\') { ++k; continue; }
                 if (ch == '"') inString = false;
+                continue;
+            }
+
+            // Comments are not code: a quote or a brace inside one must not
+            // change what the walk believes (audit B-13, 2026-11-28).
+            if (ch == '/' && k + 1 < text.size() && text[k + 1] == '/')
+            {
+                while (k < text.size() && text[k] != '\n') ++k;
+                continue;
+            }
+            if (ch == '/' && k + 1 < text.size() && text[k + 1] == '*')
+            {
+                const size_t end = text.find ("*/", k + 2);
+                if (end == std::string::npos) break;
+                k = end + 1;
                 continue;
             }
 
