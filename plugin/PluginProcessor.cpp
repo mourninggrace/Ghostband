@@ -4427,7 +4427,10 @@ void GhostbandProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
     const juce::SpinLock::ScopedTryLockType lock (sequenceLock);
     if (! lock.isLocked())
+    {
+        lockMissBlocks.fetch_add (1, std::memory_order_relaxed);
         return;
+    }
 
     juce::AudioPlayHead* ph = getPlayHead();
     if (ph == nullptr)

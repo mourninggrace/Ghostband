@@ -600,6 +600,12 @@ public:
     Diagnostics diagnostics;
     void resetDiagnostics() { diagnostics = Diagnostics(); }
 
+    // Blocks the audio thread skipped because the message thread held the
+    // sequence lock (audit B-5, 2026-11-28). Counted, so how often it happens is
+    // a number rather than a worry. Atomic: the audio thread writes it, anything
+    // may read it.
+    std::atomic<int> lockMissBlocks { 0 };
+
     // Live transport position, so the editor can show which section is sounding.
     // Hearing a change is much easier when you can see what you are hearing.
     // Editor size, kept here so it survives closing the window and is saved

@@ -7927,6 +7927,61 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // HOW OFTEN THE AUDIO THREAD LOSES THE SEQUENCE LOCK TO THE UI (audit
+            // B-5, 2026-11-28): the audio thread only try-locks it, and a miss skips
+            // the whole block. Measured the way a host runs it: blocks of 512 samples
+            // handed over at their real pace, while a second thread reads the
+            // tracker's cells thirty times a second - the song screen's biggest user
+            // of the lock. (Run flat out the audio finishes in microseconds and the
+            // reader never overlaps it, which measures nothing.)
+            {
+                GhostbandProcessor pm;
+                pm.loadPlan (juce::File ("C:/Projects/Ghostband/plans/preset-thrash.json"));
+                const double sr = 48000.0; const int bs = 512;
+                pm.setRateAndBufferSizeDetails (sr, bs);
+                pm.prepareToPlay (sr, bs);
+                FakePlayHead ph; ph.playing = true; ph.bpm = pm.getPlanBpm(); pm.setPlayHead (&ph);
+
+                std::atomic<bool> stop { false };
+                std::atomic<int> uiCalls { 0 };
+                std::thread ui ([&]
+                {
+                    const std::vector<int> channels { 10, 1, 2, 11, 3 };
+                    while (! stop.load())
+                    {
+                        (void) pm.getTrackerCells (0, 64, channels, pm.getBeatTicks());
+                        ++uiCalls;
+                        std::this_thread::sleep_for (std::chrono::milliseconds (33));
+                    }
+                });
+
+                juce::AudioBuffer<float> buf (2, bs); juce::MidiBuffer m;
+                const double blockSeconds = bs / sr;
+                const int total = 470;                                     // about 5 seconds of audio at the real pace
+                const auto t0 = std::chrono::steady_clock::now();
+                for (int blk = 0; blk < total; ++blk)
+                {
+                    const auto due = t0 + std::chrono::duration_cast<std::chrono::steady_clock::duration> (std::chrono::duration<double> (blk * blockSeconds));
+                    while (std::chrono::steady_clock::now() < due) std::this_thread::yield();
+                    ph.ppq = blk * blockSeconds * (ph.bpm / 60.0);
+                    buf.clear(); m.clear();
+                    pm.processBlock (buf, m);
+                }
+                const double wall = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+                stop.store (true);
+                ui.join();
+                pm.setPlayHead (nullptr);
+                const int missed = pm.lockMissBlocks.load();
+                // Measured 2026-11-28 over 15-second runs: 0, 1 and 0 blocks of 1,400 (about 1 in
+                // 4,200, one skipped block every ~45 s - about 10 ms of drift on the plan's own
+                // clock), so the audio thread is left as it is. This holds the line well above
+                // that: only something that makes the UI hold the lock for long trips it.
+                check (missed * 40 <= total,
+                       "the audio thread rarely loses the sequence lock to the UI (measured about 1 block in 4,000)",
+                       juce::String (missed) + " of " + juce::String (total) + " blocks skipped over " + juce::String (wall, 1)
+                           + " s with " + juce::String (uiCalls.load()) + " UI reads");
+            }
+
             // THE GIG WINS (audit B-3, 2026-11-28; the owner's call): reopening a
             // gig plays the seed and dials the gig saved, not the song file's own,
             // and what is heard is what the knobs say. A gig saved by an older build
