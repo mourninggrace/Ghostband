@@ -7,6 +7,14 @@ Downloads are on the [releases page](https://github.com/mourninggrace/Ghostband/
 
 ## [Unreleased]
 
+### Removed - UJAM Iron 2 (uninstalled from the rig)
+- Its profiles (`vg-iron2.json`, `vg-iron2-player.json`) and research notes are gone, the
+  built-in starter song and `tools/make_presets.py` now name Power Riffer, the shipped
+  songs no longer carry Iron 2 sound pins, and the test fixtures and checks that used it
+  now use Power Riffer (the "guitar 1 harmonises" check keeps only its "never outside the
+  twin styles" half, since Power Riffer plays no single notes). Old history in this file
+  and in NEXT/BACKLOG still mentions it; that is the record, not a dependency.
+
 ### Fixed - the 2026-11-28 audit
 A full bug and security audit, every finding verified and fixed one at a time (see
 `audit/2026-11-28-audit.md`); all 38 songs render identical to v2.6.0.
