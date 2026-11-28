@@ -266,31 +266,211 @@ def build():
     return xml, controls, table
 
 
+def _scan(text):
+    """Yield (index, char, in_code) for every character: in_code is False inside a
+    string or a // or /* */ comment. A profile is JSON with comments (the loader
+    allows them), and shipped ones have braces, quotes and commas inside comments."""
+    i, n = 0, len(text)
+    in_str = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            yield i, c, False
+            if c == '\\' and i + 1 < n:
+                i += 1
+                yield i, text[i], False
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            yield i, c, False
+        elif c == '/' and i + 1 < n and text[i + 1] == '/':
+            while i < n and text[i] != '\n':
+                yield i, text[i], False
+                i += 1
+            continue
+        elif c == '/' and i + 1 < n and text[i + 1] == '*':
+            end = text.find('*/', i + 2)
+            end = n if end < 0 else end + 2
+            while i < end:
+                yield i, text[i], False
+                i += 1
+            continue
+        else:
+            yield i, c, True
+        i += 1
+
+
+def strip_comments(text):
+    """The text with comments blanked out, so json.loads can check it."""
+    keep = list(text)
+    in_code_or_str = {}
+    i, n = 0, len(text)
+    in_str = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            if c == '\\' and i + 1 < n:
+                i += 2
+                continue
+            if c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c == '/' and i + 1 < n and text[i + 1] == '/':
+            while i < n and text[i] != '\n':
+                keep[i] = ' '
+                i += 1
+            continue
+        elif c == '/' and i + 1 < n and text[i + 1] == '*':
+            end = text.find('*/', i + 2)
+            end = n if end < 0 else end + 2
+            while i < end:
+                if text[i] != '\n':
+                    keep[i] = ' '
+                i += 1
+            continue
+        i += 1
+    return ''.join(keep)
+
+
+def _find_controls(text):
+    """(index of the '{' opening the top-level "controls" block, index of its closing '}')."""
+    depth = 0
+    pending = False          # saw "controls" and ':' - the next '{' opens it
+    key_start = None
+    start = None
+    last_str = None
+    cur = []
+    for idx, c, code in _scan(text):
+        if not code:
+            if c == '"' and not cur:
+                cur = ['']
+                key_start = idx
+            elif cur:
+                if c == '"' and (idx > 0 and text[idx - 1] != '\\'):
+                    last_str = (key_start, idx, text[key_start + 1:idx])
+                    cur = []
+            continue
+        if cur:
+            cur = []
+        if c == '{' or c == '[':
+            if pending and c == '{' and depth == 1:
+                start = idx
+                pending = False
+            depth += 1
+        elif c == '}' or c == ']':
+            depth -= 1
+            if start is not None and depth == 1 and c == '}':
+                return start, idx
+        elif c == ':' and depth == 1 and last_str and last_str[2] == 'controls':
+            pending = True
+    return None
+
+
+def _entries(text, lo, hi):
+    """The depth-1 entries between lo (just after the '{') and hi (the '}'):
+    a list of (name, span_start, span_end) where the span runs from the entry's key
+    through its value's closing brace."""
+    out = []
+    depth = 0
+    key = None
+    key_start = None
+    in_key = False
+    buf_start = None
+    for idx, c, code in _scan(text[lo:hi]):
+        idx += lo
+        if depth == 0:
+            if not code:
+                if c == '"' and not in_key and key is None:
+                    in_key, buf_start = True, idx
+                elif c == '"' and in_key and text[idx - 1] != '\\':
+                    key = text[buf_start + 1:idx]
+                    key_start = buf_start
+                    in_key = False
+                continue
+            if c == '{':
+                depth = 1
+        else:
+            if not code:
+                continue
+            if c == '{' or c == '[':
+                depth += 1
+            elif c == '}' or c == ']':
+                depth -= 1
+                if depth == 0 and key is not None:
+                    out.append((key, key_start, idx + 1))
+                    key = None
+    return out
+
+
 def add_to_profile(path, controls):
-    """Add (or replace) the two controls in a profile's "controls" block; keep the rest of the file."""
+    """Add (or replace) the controls in a profile's "controls" block; keep every other byte.
+
+    Comment-aware (braces, quotes and commas inside // and /* */ comments are
+    ignored), checks that the result still parses before touching the file, keeps
+    the original as <file>.bak, and replaces the file in one step (audit B-12,
+    2026-11-28: the old regex version could leave a profile unparseable - the
+    plugin then falls back to generic chords with no strokes)."""
     text = open(path, encoding='utf-8', newline='').read()
     nl = '\r\n' if '\r\n' in text else '\n'
-    m = re.search(r'"controls"\s*:\s*\{', text)
-    if not m:
+    found = _find_controls(text)
+    if not found:
         sys.exit('no "controls" block in ' + path)
-    depth, i = 0, m.end() - 1
-    while True:
-        c = text[i]
-        if c == '{': depth += 1
-        elif c == '}':
-            depth -= 1
-            if depth == 0: break
-        i += 1
-    body = text[m.end():i]
-    for name in controls:
-        body = re.sub(r',?\s*"%s"\s*:\s*\{[^{}]*(\{[^{}]*(\[[^\]]*\][^{}]*)*\}[^{}]*)?\}' % re.escape(name), '', body)
-    body = body.rstrip()
-    lines = [body] if body.strip() else []
+    lo, hi = found[0] + 1, found[1]
+
+    # 1. drop the entries being replaced (and the comma that went with each)
+    cut = [(a, b) for name, a, b in _entries(text, lo, hi) if name in controls]
+    for a, b in sorted(cut, reverse=True):
+        tail = b
+        while tail < len(text) and text[tail] in ' \t\r\n':
+            tail += 1
+        if tail < len(text) and text[tail] == ',':
+            b = tail + 1                          # a comma after it goes too
+            while b < len(text) and text[b] in ' \t':
+                b += 1
+        else:
+            head = a - 1                           # last entry: take the comma before it
+            while head >= lo and text[head] in ' \t\r\n':
+                head -= 1
+            if head >= lo and text[head] == ',':
+                a = head
+        text = text[:a] + text[b:]
+        hi -= (b - a)
+
+    # 2. the last real character of the block, ignoring whitespace and comments
+    last_real = None
+    for idx, c, code in _scan(text[lo:hi]):
+        if code and c not in ' \t\r\n':
+            last_real = lo + idx
+    additions = (',' + nl).join('    ' + json.dumps(name) + ': ' + json.dumps(spec) for name, spec in controls.items())
+    if last_real is not None and text[last_real] != ',':
+        text = text[:last_real + 1] + ',' + text[last_real + 1:]
+        hi += 1
+    # the new entries on their own lines before the closing brace, after anything
+    # in the block (even a trailing comment); the whitespace the removal left is
+    # trimmed first, so a second run writes exactly what the first did
+    body_end = hi
+    while body_end > lo and text[body_end - 1] in ' \t\r\n':
+        body_end -= 1
+    text = text[:body_end] + nl + additions + nl + '  ' + text[hi:]
+
+    # 3. it must still parse, and carry exactly what was asked for
+    try:
+        doc = json.loads(strip_comments(text))
+    except ValueError as e:
+        sys.exit('refusing to write: the edited profile would not parse (%s). %s is untouched.' % (e, path))
+    got = doc.get('controls', {})
     for name, spec in controls.items():
-        lines.append('    ' + json.dumps(name) + ': ' + json.dumps(spec))
-    new_body = (',' + nl).join(l.rstrip().rstrip(',') for l in lines)
-    out = text[:m.end()] + (nl if not new_body.startswith(nl) else '') + new_body + nl + '  ' + text[i:]
-    open(path, 'w', encoding='utf-8', newline='').write(out)
+        if got.get(name) != spec:
+            sys.exit('refusing to write: "%s" did not come out as intended. %s is untouched.' % (name, path))
+
+    # 4. original kept, replacement in one step
+    import shutil
+    shutil.copyfile(path, path + '.bak')
+    tmp = path + '.tmp'
+    open(tmp, 'w', encoding='utf-8', newline='').write(text)
+    os.replace(tmp, path)
 
 
 if __name__ == '__main__':
