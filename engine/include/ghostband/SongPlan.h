@@ -9,6 +9,11 @@ namespace gb {
 // Upper limits a loaded song is held to - see loadSection and fromJson.
 constexpr int kMaxSectionBars = 256;
 constexpr int kMaxSections    = 128;
+// A song's total length, in bars. 128 sections of 256 bars was allowed, which
+// is a 4.7-second, 2.5 GB render that runs on the host's message thread at every
+// dial nudge, with ticks near the int limit (audit B-16, 2026-11-28). The longest
+// shipped song is about 125 bars; 4096 is over two hours at 120 bpm.
+constexpr int kMaxTotalBars   = 4096;
 
 // One section of the song. The user owns this level entirely: they choose the
 // order, the lengths and the feel. Anything left as "auto" is what the planner

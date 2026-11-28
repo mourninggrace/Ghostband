@@ -7927,6 +7927,37 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A SONG HAS A TOTAL LENGTH (audit B-16, 2026-11-28): 128 sections of
+            // 256 bars each was accepted - a 4.7-second, 2.5 GB render on the
+            // host's message thread at every dial nudge. It now ends where the
+            // total would pass 4096 bars, and every shipped song is untouched.
+            {
+                std::string text = "{ \"title\": \"huge\", \"key\": \"E\", \"mode\": \"natural_minor\", \"bpm\": 120, \"sections\": [";
+                for (int i = 0; i < 128; ++i)
+                    text += std::string (i ? "," : "") + "{ \"name\": \"s" + std::to_string (i) + "\", \"bars\": 256, \"chords\": [\"E5\"] }";
+                text += "] }";
+                gb::SongPlan huge;
+                std::string he;
+                const bool parsedHuge = gb::SongPlan::parse (text, "huge", huge, he);
+                int bars = 0;
+                for (const gb::SectionPlan& sp : huge.sections) bars += sp.bars;
+
+                int longestShipped = 0, shippedClamped = 0;
+                for (const auto& planFile : juce::File ("C:/Projects/Ghostband/plans").findChildFiles (juce::File::findFiles, false, "*.json"))
+                {
+                    gb::SongPlan sp;
+                    std::string se2;
+                    if (! gb::SongPlan::load (planFile.getFullPathName().toStdString(), sp, se2)) continue;
+                    int b = 0;
+                    for (const gb::SectionPlan& x : sp.sections) b += x.bars;
+                    longestShipped = std::max (longestShipped, b);
+                    if (b >= gb::kMaxTotalBars) ++shippedClamped;
+                }
+                check (parsedHuge && bars <= gb::kMaxTotalBars && bars >= gb::kMaxTotalBars - 256 && shippedClamped == 0 && longestShipped < 400,
+                       "a song's total length is capped at 4096 bars, and no shipped song is anywhere near it",
+                       "128 x 256 bars loads as " + juce::String (bars) + " bars; longest shipped song " + juce::String (longestShipped) + " bars");
+            }
+
             // TWO GHOSTBANDS IN ONE RACKSPACE DO NOT ERASE EACH OTHER'S TAUGHT
             // MAPPINGS (audit B-11, 2026-11-28): each read the store once, at
             // creation, and a save wrote that whole stale copy back. B, created

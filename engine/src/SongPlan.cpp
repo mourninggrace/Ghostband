@@ -208,10 +208,16 @@ static bool fromJson (const Json& j, const std::string& sourceName,
 
     // And a ceiling on how many: with 256 bars each this keeps a whole song
     // under 128 x 256 bars, far inside what the tick count can hold.
+    // A section that would take the song past kMaxTotalBars ends the song there:
+    // dropped whole, never cut short, so its chords never outrun its bars.
+    int totalBars = 0;
     for (size_t i = 0; i < secs.size() && i < static_cast<size_t> (kMaxSections); ++i)
     {
         SectionPlan s;
         loadSection (secs[i], s, static_cast<int> (i));
+        if (totalBars + s.bars > kMaxTotalBars && ! out.sections.empty())
+            break;
+        totalBars += s.bars;
         out.sections.push_back (s);
     }
 
