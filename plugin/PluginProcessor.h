@@ -1127,7 +1127,7 @@ private:
     juce::int64                   samplesSinceStart  = 0;         // audio thread only
     int                           startupRestates    = 0;         // audio thread only
     void                          restateLevelsLocked();          // auditionLock held
-    void                          restateBefore (int tick, juce::MidiBuffer& midi, int sample);
+    void                          restateBefore (int tick, juce::MidiBuffer& midi, int sample, int numSamples);
 
     // Which keys set STATE on which channel - a feel, the neck, the hand, an
     // articulation, the pick direction - and so are replayed when a bar jump

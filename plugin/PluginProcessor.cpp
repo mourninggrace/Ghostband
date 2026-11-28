@@ -2993,9 +2993,15 @@ void GhostbandProcessor::publishSongTempo (double bpm)
     const float want = juce::jlimit (kTempoParamLow, kTempoParamHigh, static_cast<float> (bpm));
     if (std::abs (songTempoParam->get() - want) < 0.005f)
         return;
-    auto* param = songTempoParam;
-    const auto send = [param, want]
+    // A weak reference, not the parameter's raw pointer: if the host drops the
+    // plugin before the message loop runs this, the write is skipped instead of
+    // landing on freed memory (audit B-18, 2026-11-28).
+    juce::WeakReference<GhostbandProcessor> self (this);
+    const auto send = [self, want]
     {
+        if (self == nullptr || self->songTempoParam == nullptr)
+            return;
+        auto* param = self->songTempoParam;
         param->beginChangeGesture();
         *param = want;   // notifies the host
         param->endChangeGesture();
@@ -3085,7 +3091,7 @@ bool GhostbandProcessor::levelIsTaught (int part) const
 // switch keys (below 30 and from 100 up - keyswitch territory on the phrase
 // instruments), sent at `sample`. Audio thread, sequenceLock held. The drum
 // channel's notes are drums, not switches, and are left alone.
-void GhostbandProcessor::restateBefore (int tick, juce::MidiBuffer& midi, int sample)
+void GhostbandProcessor::restateBefore (int tick, juce::MidiBuffer& midi, int sample, int numSamples)
 {
     // Per call, never static: two Ghostbands in a rackspace run this on two
     // audio threads at once (2026-10-02 audit).
@@ -3119,7 +3125,10 @@ void GhostbandProcessor::restateBefore (int tick, juce::MidiBuffer& midi, int sa
         }
     }
 
-    const int offAt = sample + 32;
+    // Inside the block (audit B-10, 2026-11-28): sample + 32 ran past the end of
+    // a small block, or of any block a jump landed in the last 32 samples of, and
+    // a host that drops events outside the block left a switch key held.
+    const int offAt = juce::jmin (sample + 32, juce::jmax (sample, numSamples - 1));
     for (int c = 0; c < 16; ++c)
     {
         for (int n = 0; n < 128; ++n)
@@ -3262,7 +3271,7 @@ bool GhostbandProcessor::saveCalibration (juce::String& error)
         const gb::DrumVoice v = gb::drumVoiceFromName (s.label.replace (" ", "_").toStdString(), ok);
         if (ok && kit.noteFor (v) != s.note)
             changed.add (s.label + " " + juce::String (kit.noteFor (v))
-                         + juce::String (juce::CharPointer_UTF8 ("â")) + juce::String (s.note));
+                         + juce::String (juce::CharPointer_UTF8 ("→")) + juce::String (s.note));
 
         entries.add ("    \"" + s.label.replace (" ", "_") + "\": " + juce::String (s.note));
     }
@@ -4653,7 +4662,7 @@ void GhostbandProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             // again first. A section start needs none of it: it sets its own.
             if (toBar)
                 restateBefore (static_cast<int> (target), midi,
-                               juce::jlimit (0, numSamples - 1, static_cast<int> (sampleAtBoundary)));
+                               juce::jlimit (0, numSamples - 1, static_cast<int> (sampleAtBoundary)), numSamples);
 
             emitSpan (target, target + (songEnd - boundary), sampleAtBoundary);
 

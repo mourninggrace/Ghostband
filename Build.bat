@@ -9,9 +9,9 @@ set "CMAKE=cmake"
 where cmake >nul 2>&1
 if errorlevel 1 (
     for /f "delims=" %%I in ('
-        "%ProgramFiles(x86)%\Microsoft Visual Studio\Installerswhere.exe" -latest -property installationPath
+        "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
     ') do set "VSDIR=%%I"
-    if defined VSDIR set "CMAKE=%VSDIR%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMakein\cmake.exe"
+    if defined VSDIR set "CMAKE=%VSDIR%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
 )
 
 "%CMAKE%" --version >nul 2>&1

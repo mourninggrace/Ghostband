@@ -75,6 +75,14 @@ rem been calibrated to.
 xcopy "profiles\*.json" "%BUNDLE%\Contents\Resources\profiles\" /I /Y /Q >nul
 if errorlevel 1 exit /b 1
 
+rem The licence goes with every copy (AGPLv3 sections 4 and 6), inside the bundle where it
+rem cannot be separated from the code it covers, and beside it in the zip.
+copy /Y "LICENSE" "%BUNDLE%\Contents\Resources\LICENSE.txt" >nul
+if errorlevel 1 (
+    echo Could not copy LICENSE into the bundle.
+    exit /b 1
+)
+
 echo previous.json> "%TEMP%\gb-skip.txt"
 xcopy "plans\*.json" "%BUNDLE%\Contents\Resources\plans\" /I /Y /Q /EXCLUDE:%TEMP%\gb-skip.txt >nul
 if errorlevel 1 exit /b 1
