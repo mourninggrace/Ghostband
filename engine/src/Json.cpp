@@ -125,6 +125,14 @@ public:
 private:
     const std::string& s;
     size_t pos = 0;
+
+    // How deep arrays and objects may nest. parseValue calls itself once per
+    // level, so a file of a few thousand "[" in a row ran the stack out and
+    // took the whole process down - Gig Performer, when the file was a song
+    // opened with Load plan (audit S-1, 2026-11-28, reproduced: 5,000 levels).
+    // Nothing shipped nests past about 6; 128 is far beyond any real song.
+    static constexpr int kMaxDepth = 128;
+    int depth = 0;
     std::string err;
 
     std::string message (const std::string& what) const
@@ -254,6 +262,19 @@ private:
         if (atEnd()) return fail ("unexpected end of input");
 
         char c = peek();
+
+        if ((c == '{' || c == '[') && depth >= kMaxDepth)
+            return fail ("nested too deeply (more than 128 levels)");
+
+        // Counts the levels open around whatever is being parsed; the guard
+        // gives the level back on every way out of this function.
+        struct DepthGuard
+        {
+            int& d;
+            explicit DepthGuard (int& dd, bool counts) : d (dd) { if (counts) ++d; counted = counts; }
+            ~DepthGuard() { if (counted) --d; }
+            bool counted = false;
+        } guard (depth, c == '{' || c == '[');
 
         if (c == '{')
         {

@@ -7927,6 +7927,30 @@ int main (int argc, char** argv)
                        + ", off " + juce::String (off));
             }
 
+            // A DEEPLY NESTED FILE IS REFUSED, NOT FOLLOWED OFF THE END OF THE
+            // STACK (audit S-1, 2026-11-28: 5,000 "[" in a ~10 KB song crashed
+            // the process - Gig Performer, when opened with Load plan). 128
+            // levels still parse; 129 and a hundred thousand fail with a message.
+            {
+                const auto nested = [] (int n)
+                {
+                    return std::string (static_cast<size_t> (n), '[') + std::string (static_cast<size_t> (n), ']');
+                };
+                std::string e128, e129, eHuge;
+                const bool ok128 = gb::Json::parse (nested (128), e128).isArray();
+                const gb::Json r129 = gb::Json::parse (nested (129), e129);
+                const gb::Json rHuge = gb::Json::parse (nested (100000), eHuge);
+                gb::Json obj;
+                std::string eObj;
+                const std::string objs = [] { std::string t; for (int i = 0; i < 200; ++i) t += "{\"a\":"; t += "1"; for (int i = 0; i < 200; ++i) t += "}"; return t; }();
+                gb::Json::parse (objs, eObj);
+                check (ok128 && e128.empty() && ! e129.empty() && ! eHuge.empty() && ! eObj.empty()
+                           && e129.find ("nested too deeply") != std::string::npos,
+                       "a JSON file nested 128 deep parses, and deeper is refused with a message instead of crashing",
+                       "128: " + juce::String (ok128 ? "ok" : "REFUSED") + ", 129: \"" + juce::String (e129) + "\", 100000: "
+                           + juce::String (eHuge.empty() ? "ACCEPTED" : "refused") + ", 200 objects: " + juce::String (eObj.empty() ? "ACCEPTED" : "refused"));
+            }
+
             // "muted" FOLLOWS (2026-11-22, an amp sim's Precision Drive and gate
             // for the chugs): a control that follows it is ON in exactly the
             // sections where guitar 1 plays palm-muted and OFF in the others,
