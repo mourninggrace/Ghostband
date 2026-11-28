@@ -3162,9 +3162,18 @@ bool GhostbandProcessor::saveCalibration (juce::String& error)
         const juce::ScopedLock sl (stateLock);
         steps = calibrationSteps;
 
+        // The file the kit was LOADED from, as the bass and the phrase parts already
+        // do. Looking the name up again here missed the bundle fallback that loading
+        // used, so a song in your own folder, a written one, or the built-in song
+        // (all naming "profiles/...") got "No drum profile file to write to" - and
+        // the return below threw away the bass, guitar and piano calibration with it
+        // (audit B-8, 2026-11-28).
+        if (juce::File (juce::String (kit.sourcePath)).existsAsFile())
+            drumPath = juce::String (kit.sourcePath);
+
         const juce::File base = planFile.existsAsFile() ? planFile.getParentDirectory() : juce::File();
         const juce::String rel (plan.drumProfile);
-        if (base != juce::File())
+        if (drumPath.isEmpty() && base != juce::File())
         {
             const juce::File a = base.getChildFile (rel);
             const juce::File b = base.getParentDirectory().getChildFile (rel);
