@@ -14,6 +14,12 @@
 # and must not be killed. A copy WITH a window is a real session: it is brought
 # to the front and nothing new is started.
 #
+# ...and has been IDLE: a leftover does nothing, while a live session whose window
+# is merely hidden (minimised to the tray, a save prompt pending) is still running
+# its audio and its UI. The processor time of each candidate is sampled twice, two
+# seconds apart, and one that is still working is left alone and logged (audit
+# S-7, 2026-11-28: a windowless but live session was killed with unsaved edits).
+#
 # Every clear is logged to %APPDATA%\Ghostband\gp-launcher.log, so how often
 # this happens is on record rather than a feeling.
 
@@ -23,6 +29,7 @@ param (
     [string] $Exe         = 'C:\Program Files\Gig Performer 5\GigPerformer5.exe',
     [string] $ProcessName = 'GigPerformer5',
     [int]    $GraceSeconds = 20,
+    [double] $BusySeconds  = 0.15,   # CPU used in the 2-second sample above which a copy counts as alive
     [string] $Log         = (Join-Path $env:APPDATA 'Ghostband\gp-launcher.log'),
 
     # Clear leftovers and stop there - Install.bat uses this, so a copy of Gig
@@ -53,7 +60,20 @@ $leftovers = $running | Where-Object {
     $_.MainWindowHandle -eq 0 -and ((Get-Date) - $_.StartTime).TotalSeconds -gt $GraceSeconds
 }
 
+# Two samples of each candidate's processor time, two seconds apart.
+$before = @{}
+foreach ($p in $leftovers) { $before[$p.Id] = $p.TotalProcessorTime.TotalSeconds }
+if ($leftovers) { Start-Sleep -Seconds 2 }
+
+$stillWorking = $false
 foreach ($p in $leftovers) {
+    $p.Refresh()
+    $used = $p.TotalProcessorTime.TotalSeconds - $before[$p.Id]
+    if ($used -gt $BusySeconds) {
+        $stillWorking = $true
+        Write-Log ("left a windowless Gig Performer alone - it is still working ({0:N2} s of CPU in 2 s)   pid {1}" -f $used, $p.Id)
+        continue
+    }
     $age = [int]((Get-Date) - $p.StartTime).TotalMinutes
     Stop-Process -Id $p.Id -Force
     $p.WaitForExit(10000) | Out-Null
@@ -61,6 +81,9 @@ foreach ($p in $leftovers) {
 }
 
 if ($ClearOnly) { exit 0 }
+
+# A hidden copy that is still working is somebody's session: no second one on top.
+if ($stillWorking) { exit 0 }
 
 Start-Process -FilePath $exe
 Write-Log ("started Gig Performer" + $(if ($leftovers) { "" } else { "   (nothing left over to clear)" }))
